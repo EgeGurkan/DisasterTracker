@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'mobile/**'
+      - 'web/**'
+      - 'shared/**'
+      - 'server/src/**'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -30,7 +33,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: mobile/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
 
       - uses: actions/setup-java@v4
         with:
@@ -41,6 +46,13 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # APK arayüzü web ile aynı olsun diye web'i tek dosya (index.html) olarak derleyip APK'ya gömeriz.
+      - name: Build web UI (single file)
+        working-directory: .
+        run: |
+          npm ci
+          npm run build:github -w web
 
       # FCM push bildirimleri için google-services.json gerekir.
       # Depo Settings → Secrets → Actions → GOOGLE_SERVICES_JSON (dosyanın tüm içeriği).
@@ -58,6 +70,11 @@ jobs:
 
       - name: Expo prebuild (android)
         run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Bundle web UI into Android assets
+        run: |
+          mkdir -p android/app/src/main/assets/web
+          cp ../index.html android/app/src/main/assets/web/index.html
 
       - name: Gradle assembleRelease
         working-directory: mobile/android

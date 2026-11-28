@@ -1,5 +1,4 @@
 import { registerRootComponent } from 'expo';
-import App from './src/App';
-import './src/background';
+import WebApp from './src/WebApp';
 
-registerRootComponent(App);
+registerRootComponent(WebApp);
