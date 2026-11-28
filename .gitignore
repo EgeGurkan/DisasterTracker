@@ -8,3 +8,4 @@ mobile/google-services.json
 mobile/GoogleService-Info.plist
 *.p8
 *.log
+.claude/

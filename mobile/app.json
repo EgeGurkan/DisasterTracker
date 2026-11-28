@@ -63,9 +63,6 @@
         }
       ],
       "expo-asset"
-    ],
-    "extra": {
-      "apiBase": "https://saints-printers-requirement-governing.trycloudflare.com"
-    }
+    ]
   }
 }
