@@ -2,7 +2,7 @@
 
 A compact, mobile-first web app that shows recent earthquakes and other natural disasters in Türkiye and worldwide, on a list and on a map. The UI is available in **English and Turkish** and follows the device or browser language. The app ships as a single `index.html` file in the root of this repository: no server is needed, it runs on GitHub Pages and can be wrapped into an Android APK.
 
-Live: https://egegurkan.github.io/DisasterTracker
+**Live:** [https://egegurkan.github.io/DisasterTracker/](https://egegurkan.github.io/DisasterTracker/)
 
 ## Features
 
@@ -74,6 +74,14 @@ Your locations, emergency contacts, family plan and kit list are stored only on 
 
 This app is not an official warning channel. Follow [AFAD](https://www.afad.gov.tr/) and local authorities for official announcements. In an emergency, call **112**.
 
+## Disclaimer
+
+- **Information only:** Disaster Tracker is an independent, non-commercial hobby project. It is not an official, certified or real-time early-warning system and must not be relied on for life-safety decisions. Always follow official instructions from AFAD, local authorities and emergency services.
+- **Third-party data:** All event, station and map data comes from the third-party sources listed above, under their own terms and licenses. Data may be delayed, incomplete, revised or wrong; magnitudes, locations, felt areas and distances are estimates.
+- **No affiliation:** The app is not affiliated with, endorsed by or sponsored by AFAD, Kandilli Observatory (KOERI), EMSC, USGS, NOAA, NASA, GDACS, JMA, GeoNet, INGV, GFZ, NOA, GEM, MTA, OpenStreetMap or any other agency or institution mentioned. Their names are used only to credit the data sources.
+- **Emergency features:** The whistle, message drafts and call buttons are convenience tools. Their availability depends on your device, network and settings; message drafts are never sent automatically.
+- **No warranty:** The software is provided "as is", without warranty of any kind. To the maximum extent permitted by law, the author is not liable for any damages, injury or loss arising from the use of, or inability to use, this app or its data.
+
 <!-- about:end -->
 
 ## For Developers
@@ -142,9 +150,17 @@ TEST events are sent only to devices marked as TEST devices by the team; regular
 
 See `mobile/README.md`. Building requires your own accounts: a Firebase project (`google-services.json` + service account), an Apple Developer Program membership (APNs `.p8` key, signing), and separate entitlement from Apple for critical alerts.
 
+### Android APK (GitHub Actions)
+
+The latest **`DisasterTracker.apk`** is available on the [Releases page](https://github.com/EgeGurkan/DisasterTracker/releases). The workflow in `.github/workflows/android-apk.yml` builds the APK with the bundled single-file web UI and uploads a **`DisasterTracker`** artifact that contains a single file: **`DisasterTracker.apk`**.
+
 ### Platform Limitations
 
 - **Early Warning**: There is no authorized feed with verified usage and distribution rights for Türkiye. The app shows: "Earthquake early warning is not available at this location. You can use nearby earthquake notifications." The first catalog measurement (preliminary solution) is not used as an early warning. The pipeline works on drill devices with a signed TEST provider.
 - **Active Faults**: Shown as a toggleable map layer using the GEM / EMME & MTA harmonized active faults compilation; parcel-level municipal soil data and assembly areas link to official viewers.
 - **Live Multi-Agency Catalog**: AFAD, Kandilli (KOERI), EMSC, USGS, NOA, GFZ GEOFON, INGV, JMA, and GeoNet are merged with agency deduplication.
 - **Web Siren**: On the web, the siren only plays while the app is open; when closed, the system notification sound is used (Web Push limitation).
+
+## License
+
+The code in this repository is released under the [MIT License](LICENSE) © 2026 DisasterTracker Contributors. Data, map tiles and fault-line layers from third-party sources are **not** covered by this license and remain subject to their providers' own terms and licenses (for example, OpenStreetMap data is © OpenStreetMap contributors under the ODbL, and the GEM active-faults layer is licensed under CC BY-SA 4.0).

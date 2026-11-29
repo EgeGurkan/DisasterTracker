@@ -1,4 +1,4 @@
-name: Android APK
+name: Build DisasterTracker.apk
 
 on:
   push:
@@ -80,9 +80,16 @@ jobs:
         working-directory: mobile/android
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Upload APK
+      - name: Rename APK to DisasterTracker.apk
+        run: |
+          mkdir -p dist-apk
+          APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          cp "$APK" dist-apk/DisasterTracker.apk
+
+      - name: Upload DisasterTracker.apk
         uses: actions/upload-artifact@v4
         with:
-          name: afet-takip-apk
-          path: mobile/android/app/build/outputs/apk/release/*.apk
+          name: DisasterTracker
+          path: mobile/dist-apk/DisasterTracker.apk
+          if-no-files-found: error
           retention-days: 14
