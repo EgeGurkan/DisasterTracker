@@ -68,28 +68,5 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-  pages:
-    name: Deploy to GitHub Pages
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [server-web, mobile]
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: index-html
-          path: _site
-
-      - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
-      - id: deploy
-        uses: actions/deploy-pages@v4
+# GitHub Pages is served directly from the main branch (Settings → Pages → Deploy from a branch),
+# which publishes the committed index.html. No separate Pages deployment job is needed here.
