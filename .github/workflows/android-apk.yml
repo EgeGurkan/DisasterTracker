@@ -76,15 +76,40 @@ jobs:
           mkdir -p android/app/src/main/assets/web
           cp ../index.html android/app/src/main/assets/web/index.html
 
+      - name: Set versionCode from run number (required for over-the-top updates)
+        run: |
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"0.1.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+
       - name: Gradle assembleRelease
         working-directory: mobile/android
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Rename APK to DisasterTracker.apk
+      - name: Sign APK as DisasterTracker.apk
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           mkdir -p dist-apk
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+            KS_PASS="$KEYSTORE_PASSWORD"; K_ALIAS="$KEY_ALIAS"; K_PASS="$KEY_PASSWORD"
+          else
+            echo "::warning::Signing secrets not set; signing with a temporary key (updates will require uninstalling the previous version)."
+            KS_PASS="$(openssl rand -hex 16)"; K_ALIAS="disastertracker"; K_PASS="$KS_PASS"
+            keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/release.keystore" -alias "$K_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$K_PASS" -dname "CN=DisasterTracker"
+          fi
+          BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
           APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          cp "$APK" dist-apk/DisasterTracker.apk
+          "$BUILD_TOOLS_DIR/zipalign" -p -f 4 "$APK" "$RUNNER_TEMP/aligned.apk"
+          # Re-signing replaces the default (debug) signature that Expo applies to release builds.
+          "$BUILD_TOOLS_DIR/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" --ks-key-alias "$K_ALIAS" \
+            --ks-pass "pass:$KS_PASS" --key-pass "pass:$K_PASS" --out dist-apk/DisasterTracker.apk "$RUNNER_TEMP/aligned.apk"
+          rm -f "$RUNNER_TEMP/aligned.apk" "$RUNNER_TEMP/release.keystore" dist-apk/*.idsig
+          "$BUILD_TOOLS_DIR/apksigner" verify --print-certs dist-apk/DisasterTracker.apk | grep -E "Signer #1 certificate (DN|SHA-256)"
 
       - name: Upload DisasterTracker.apk
         uses: actions/upload-artifact@v4
