@@ -12,6 +12,9 @@ import { updatePrefs, useAppState } from './state.ts';
 import { Sheet, Switch, toast } from './ui.tsx';
 import { tileLayer } from './pages/map.tsx';
 import { STANDALONE } from './standalone.ts';
+import { NATIVE } from './native.ts';
+/** Bildirimsiz sürüm: yalnız tarayıcıdaki sunucusuz web; Android uygulaması bildirimleri telefonda üretir. */
+const NO_NOTIFY = STANDALONE && !NATIVE;
 import { fmtDec, fmtTime, isEn, lang, tx } from './i18n.ts';
 
 function PlaceSearch({ onPick }: { onPick: (r: PlaceResult) => void }) {
@@ -73,7 +76,7 @@ export function LocationSheet({ selectedId, onSelect, onClose }: { selectedId: s
     setBusy(false);
     if (r.ok) {
       onSelect('active');
-      toast(STANDALONE
+      toast(NO_NOTIFY
         ? tx('Mevcut konumun seçildi; mesafeler buna göre gösteriliyor.', 'Current location selected; distances are calculated from it.')
         : tx('Mevcut konumunun çevresindeki depremler için bildirim alacaksın.', 'You will receive notifications for earthquakes near your current location.'));
       onClose();
@@ -82,7 +85,7 @@ export function LocationSheet({ selectedId, onSelect, onClose }: { selectedId: s
   const pick = (r: PlaceResult) => {
     const loc = addPlace({ name: r.name, lat: r.lat, lon: r.lon });
     onSelect(loc.id);
-    toast(STANDALONE
+    toast(NO_NOTIFY
       ? tx(`${r.name} seçildi; mesafeler buna göre gösteriliyor.`, `${r.name} selected; distances are calculated from it.`)
       : isEn()
         ? `${r.name} added. You will be notified for M 3.5+ earthquakes within 100 km of ${r.name}.`
@@ -135,7 +138,7 @@ export function LocationSheet({ selectedId, onSelect, onClose }: { selectedId: s
             ))}
           </ul>
         </div>
-        <p class="small muted" style="margin:0 4px">{STANDALONE
+        <p class="small muted" style="margin:0 4px">{NO_NOTIFY
           ? tx('Seçtiğin yere göre listede ve haritada mesafeler gösterilir. Bildirimler bu (sunucusuz) sürümde yok.', 'Distances in the list and map are calculated from your selected place. Push notifications are not included in this serverless edition.')
           : tx('Eklediğin her yerin çevresindeki depremler için bildirim alırsın; konum izni gerekmez. Yarıçapı ve büyüklük eşiğini kalem simgesinden değiştirebilirsin.', 'You receive alerts for earthquakes around every saved place without needing GPS permission. Tap the pencil icon to adjust radius and minimum magnitude.')}</p>
       </div>
@@ -147,7 +150,7 @@ export function LocationSheet({ selectedId, onSelect, onClose }: { selectedId: s
 export function AddPlaceSheet({ onClose }: { onClose: () => void }) {
   const pick = (r: PlaceResult) => {
     addPlace({ name: r.name, lat: r.lat, lon: r.lon });
-    toast(STANDALONE ? tx(`${r.name} eklendi.`, `${r.name} added.`) : tx(`${r.name} eklendi; bildirimleri açık.`, `${r.name} added; notifications enabled.`));
+    toast(NO_NOTIFY ? tx(`${r.name} eklendi.`, `${r.name} added.`) : tx(`${r.name} eklendi; bildirimleri açık.`, `${r.name} added; notifications enabled.`));
     onClose();
   };
   return (

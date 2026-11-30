@@ -1,6 +1,7 @@
 import { Icon } from '../icons.tsx';
 import { eewNotAvailableText, reasonLabel } from '../../../shared/src/match.ts';
 import { serverOnlyText, STANDALONE } from '../standalone.ts';
+import { NATIVE, nativeStatus } from '../native.ts';
 import type { Route } from '../router.ts';
 import { useAppState } from '../state.ts';
 import { Notice, useFetch } from '../ui.tsx';
@@ -34,13 +35,23 @@ export function AlertsPage({ r: _r }: { r: Route }) {
 
   return (
     <div class="stack" style="margin-top:12px">
-      <Notice kind="amber" icon="info">
+      {NATIVE ? (
+        <Notice kind="green" icon="check">
+          <strong>{tx('Sarsıntı erken uyarısı:', 'Earthquake early warning:')}</strong> {tx(
+            'Mevcut konumun için Android’in kendi deprem uyarı sistemi uyarır; uygulama uyarıyı yakalayıp sirenle tekrar gösterir. Kayıtlı yerlerin ve büyük depremler için bildirimleri telefon sunucusuz üretir.',
+            'Android’s own earthquake alert system warns you for your current location; the app catches the alert and repeats it with a siren. Notifications for saved places and major quakes are generated on the phone without a server.')}
+          <div class="small" style="margin-top:4px">
+            {nativeStatus()?.lastSystemAlert ? `${tx('Son sistem uyarısı', 'Last system alert')}: ${nativeStatus()!.lastSystemAlert!.title} · ${fmtDateTime(new Date(nativeStatus()!.lastSystemAlert!.receivedAt).toISOString(), true)}` : tx('Henüz sistem uyarısı alınmadı.', 'No system alert received yet.')}
+            {' '}<a href="#/ayarlar/bildirimler">{tx('Bildirim ayarları', 'Notification settings')}</a>
+          </div>
+        </Notice>
+      ) : <Notice kind="amber" icon="info">
         <strong>{tx('Sarsıntı erken uyarısı:', 'Earthquake early warning:')}</strong> {eewNotAvailableText(l)}
         <div class="small" style="margin-top:4px">{tx(
           'Erken uyarı yalnız yetkili ve dağıtım izni doğrulanmış bir sağlayıcıdan gelirse çalışır. Merkez üssüne yakın yerlerde sarsıntı uyarıdan önce ulaşabilir. Deprem kataloğundaki ilk ölçüm (ön çözüm) erken uyarı değildir.',
           'Early warning operates only when provided by an authorized feed with verified distribution rights. Near the epicenter, shaking may arrive before any alert. Preliminary catalog solutions are not early warnings.',
         )}</div>
-      </Notice>
+      </Notice>}
 
       <div class="section-title">{tx('Yetkili uyarılar', 'Authorized alerts')}</div>
       {data && data.alerts.length === 0 && <div class="card empty">{tx('Kayıtlı uyarı yok.', 'No recorded alerts.')}</div>}
@@ -65,7 +76,8 @@ export function AlertsPage({ r: _r }: { r: Route }) {
       })}
 
       <div class="section-title">{tx('Bu cihaza gelen bildirimler', 'Notifications sent to this device')}</div>
-      {STANDALONE ? <Notice icon="bell">{serverOnlyText()}</Notice>
+      {STANDALONE && NATIVE ? <Notice icon="bell">{tx('Bildirimler bu telefonda üretilir ve Android bildirim panelinde görünür.', 'Notifications are generated on this phone and appear in the Android notification shade.')} <a href="#/ayarlar/bildirimler">{tx('Bildirim ayarları', 'Notification settings')}</a></Notice>
+        : STANDALONE ? <Notice icon="bell">{serverOnlyText()}</Notice>
         : !s.device && <Notice icon="bell">{tx('Bildirim geçmişi için', 'For notification history,')} <a href="#/ayarlar/bildirimler">{tx('bildirimleri aç', 'enable notifications')}</a>.</Notice>}
       {mine && mine.length === 0 && <div class="card empty">{tx('Henüz bildirim yok.', 'No notifications yet.')}</div>}
       {mine?.map((d) => {

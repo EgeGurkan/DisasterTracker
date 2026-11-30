@@ -54,6 +54,10 @@ jobs:
           npm ci
           npm run build:github -w web
 
+      # Web arayüzü uygulama paketine gömülür; WebView onu https kökenle açar (file:// harita/arama/kaynakları engeller).
+      - name: Embed web UI into the app bundle
+        run: node scripts/embed-web.mjs
+
       # FCM push bildirimleri için google-services.json gerekir.
       # Depo Settings → Secrets → Actions → GOOGLE_SERVICES_JSON (dosyanın tüm içeriği).
       # Secret yoksa APK yine üretilir ama FCM bildirimleri çalışmaz.

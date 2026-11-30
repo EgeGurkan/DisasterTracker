@@ -6,11 +6,13 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { AppState, BackHandler, StatusBar, StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import * as Notifications from 'expo-notifications';
-import { ensureChannels, loadStatus, runQuakeCheck, savePrefs, CH_QUAKE, type StoredPrefs } from './quakeWatch';
+import { ensureChannels, loadPrefs, loadStatus, runQuakeCheck, savePrefs, CH_QUAKE, type StoredPrefs } from './quakeWatch';
 import { registerQuakeTask } from './backgroundTask';
 import * as SystemEew from '../modules/system-eew';
+import { WEB_HTML } from './webHtml.generated';
 
-const SOURCE = { uri: 'file:///android_asset/web/index.html' };
+// file:// kökeni harita karolarını, yer aramayı ve bazı kaynakları engeller; gömülü sayfa gerçek https kökenle açılır.
+const SOURCE = { html: WEB_HTML, baseUrl: 'https://egegurkan.github.io/DisasterTracker/' };
 const FOREGROUND_INTERVAL_MS = 60_000;
 
 Notifications.setNotificationHandler({
@@ -19,6 +21,7 @@ Notifications.setNotificationHandler({
 
 type FromWeb =
   | { type: 'hello' }
+  | { type: 'getPrefs' }
   | { type: 'prefs'; data: StoredPrefs }
   | { type: 'requestPermission' }
   | { type: 'test' }
@@ -83,6 +86,11 @@ export default function WebApp() {
       case 'prefs':
         await savePrefs(msg.data);
         break;
+      case 'getPrefs': {
+        const p = await loadPrefs();
+        ref.current?.injectJavaScript(`window.__afetNativeRestore && window.__afetNativeRestore(${JSON.stringify(p)}); true;`);
+        break;
+      }
       case 'requestPermission':
         await Notifications.requestPermissionsAsync().catch(() => null);
         break;

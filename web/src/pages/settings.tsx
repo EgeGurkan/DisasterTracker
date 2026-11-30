@@ -126,13 +126,20 @@ function Locations() {
       </div>
 
       <div class="section-title">{tx('Sarsıntı erken uyarısı', 'Earthquake Early Warning')}</div>
-      <div class="card">
+      {NATIVE ? (
+        <div class="card">
+          <Notice kind="green" icon="check">{tx(
+            'Mevcut konumun için sarsıntı erken uyarısını Android’in kendi deprem uyarı sistemi verir; uygulama bu uyarıyı yakalayıp sirenle tekrar gösterir. Kayıtlı yerlerin için deprem kaydedilir kaydedilmez bildirim gelir.',
+            'Android’s own earthquake alert system issues early warnings for your current location; the app catches them and repeats them with a siren. For saved places you are notified as soon as the quake is recorded.')}</Notice>
+          <a class="btn block" style="margin-top:10px" href="#/ayarlar/bildirimler"><Icon name="bell" /> {tx('Bildirim ayarları', 'Notification settings')}</a>
+        </div>
+      ) : <div class="card">
         <Notice kind="amber">{eewNotAvailableText(l)}</Notice>
         <ToggleRow title={tx('Yetkili erken uyarıları al', 'Receive authorized early warnings')} checked={s.prefs.eew.enabled} onChange={(v) => updatePrefs((p) => ({ ...p, eew: { ...p.eew, enabled: v } }))}
           desc={tx('Yetkili bir sağlayıcı olduğunda, konumlarından biri hedef alandaysa.', 'When an authorized provider is available and one of your locations falls inside the target zone.')} />
         <ToggleRow title={tx('Uzaktaki yerler için sesli uyarı', 'Play sound for remote saved places')} checked={s.prefs.eew.remoteSound} onChange={(v) => updatePrefs((p) => ({ ...p, eew: { ...p.eew, remoteSound: v } }))}
           desc={tx('Kapalıyken başka şehirdeki yerin için gelen uyarı sessiz görünür; mevcut konumun için olan her zaman sesli.', 'When off, alerts for saved places in other cities arrive silently; alerts for your current location always play sound.')} />
-      </div>
+      </div>}
       {editing && <PlaceEditor loc={editing} onClose={() => setEditing(null)} />}
       {adding && <AddPlaceSheet onClose={() => setAdding(false)} />}
     </div>

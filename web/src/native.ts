@@ -1,7 +1,11 @@
 // Android uygulaması (WebView) köprüsü. APK içinde bildirimleri sunucu olmadan telefon üretir:
 // tercihler buradan yerel tarafa gönderilir, yerel taraf durumunu window.__afetNative ile geri bildirir.
 
-import { getState, subscribe } from './state.ts';
+import { getState, setState, subscribe } from './state.ts';
+import { sanitizePrefs } from '../../shared/src/defaults.ts';
+import type { DevicePrefs, Lang } from '../../shared/src/types.ts';
+
+const STATE_KEY = 'afet:v1';
 
 interface RNWebView { postMessage(data: string): void }
 const rn = (): RNWebView | undefined => (window as unknown as { ReactNativeWebView?: RNWebView }).ReactNativeWebView;
@@ -62,7 +66,22 @@ export function initNativeBridge(): void {
     last = key;
     syncPrefs();
   };
-  push();
-  subscribe(push);
-  postNative({ type: 'hello' });
+  const begin = () => { push(); subscribe(push); postNative({ type: 'hello' }); };
+
+  // Bu kökende kayıt yoksa (ilk açılış ya da önceki file:// sürümünden geçiş) telefondaki tercihleri geri yükle;
+  // aksi halde varsayılan tercihler telefondakilerin üzerine yazılırdı.
+  let fresh = false;
+  try { fresh = localStorage.getItem(STATE_KEY) == null; } catch { fresh = false; }
+  if (!fresh) { begin(); return; }
+  let started = false;
+  const start = () => { if (!started) { started = true; begin(); } };
+  (window as unknown as { __afetNativeRestore: (d: { prefs?: DevicePrefs; lang?: Lang; enabled?: boolean } | null) => void }).__afetNativeRestore = (d) => {
+    if (d?.prefs) {
+      setState((s) => ({ prefs: sanitizePrefs({ ...d.prefs, lang: s.lang }) }));
+      if (d.enabled === false) { try { localStorage.setItem(NOTIFY_KEY, '0'); } catch { /* yoksay */ } }
+    }
+    start();
+  };
+  postNative({ type: 'getPrefs' });
+  setTimeout(start, 3000);
 }
