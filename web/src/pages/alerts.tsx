@@ -38,8 +38,8 @@ export function AlertsPage({ r: _r }: { r: Route }) {
       {NATIVE ? (
         <Notice kind="green" icon="check">
           <strong>{tx('Sarsıntı erken uyarısı:', 'Earthquake early warning:')}</strong> {tx(
-            'Mevcut konumun için Android’in kendi deprem uyarı sistemi uyarır; uygulama uyarıyı yakalayıp sirenle tekrar gösterir. Kayıtlı yerlerin ve büyük depremler için bildirimleri telefon sunucusuz üretir.',
-            'Android’s own earthquake alert system warns you for your current location; the app catches the alert and repeats it with a siren. Notifications for saved places and major quakes are generated on the phone without a server.')}
+            'Mevcut konumun için Android’in kendi deprem uyarı sistemi uyarır ve uyarıyı doğrudan gösterir. Kayıtlı yerlerin ve büyük depremler için bildirimleri telefon sunucusuz üretir.',
+            'Android’s own earthquake alert system warns you for your current location and shows the alert directly. Notifications for saved places and major quakes are generated on the phone without a server.')}
           <div class="small" style="margin-top:4px">
             {nativeStatus()?.lastSystemAlert ? `${tx('Son sistem uyarısı', 'Last system alert')}: ${nativeStatus()!.lastSystemAlert!.title} · ${fmtDateTime(new Date(nativeStatus()!.lastSystemAlert!.receivedAt).toISOString(), true)}` : tx('Henüz sistem uyarısı alınmadı.', 'No system alert received yet.')}
             {' '}<a href="#/ayarlar/bildirimler">{tx('Bildirim ayarları', 'Notification settings')}</a>

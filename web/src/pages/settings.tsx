@@ -129,8 +129,8 @@ function Locations() {
       {NATIVE ? (
         <div class="card">
           <Notice kind="green" icon="check">{tx(
-            'Mevcut konumun için sarsıntı erken uyarısını Android’in kendi deprem uyarı sistemi verir; uygulama bu uyarıyı yakalayıp sirenle tekrar gösterir. Kayıtlı yerlerin için deprem kaydedilir kaydedilmez bildirim gelir.',
-            'Android’s own earthquake alert system issues early warnings for your current location; the app catches them and repeats them with a siren. For saved places you are notified as soon as the quake is recorded.')}</Notice>
+            'Mevcut konumun için sarsıntı erken uyarısını Android’in kendi deprem uyarı sistemi verir; uyarıyı Android doğrudan gösterir. Kayıtlı yerlerin için deprem kaydedilir kaydedilmez bildirim gelir.',
+            'Android’s own earthquake alert system issues early warnings for your current location; Android shows them directly. For saved places you are notified as soon as the quake is recorded.')}</Notice>
           <a class="btn block" style="margin-top:10px" href="#/ayarlar/bildirimler"><Icon name="bell" /> {tx('Bildirim ayarları', 'Notification settings')}</a>
         </div>
       ) : <div class="card">
@@ -210,26 +210,11 @@ function NotificationsNative() {
       <div class="section-title">{tx('Android sistem erken uyarısı', 'Android system early warning')}</div>
       <div class="card">
         <p class="small muted" style="margin-top:0">{tx(
-          'Android’in kendi deprem uyarısı (Google Android Deprem Uyarı Sistemi) veya hücresel acil durum yayını geldiğinde uygulama bunu yakalar ve kendi siren kanalında tekrar gösterir. Sunucu gerekmez.',
-          'When Android’s own earthquake alert (Google Android Earthquake Alerts System) or a cell-broadcast emergency alert arrives, the app catches it and re-posts it on its siren channel. No server needed.')}</p>
-        {!st?.eewAvailable ? <Notice kind="amber">{tx('Bu sürümde yerel modül yok.', 'Native module not available in this build.')}</Notice> : (
-          <>
-            <ToggleRow title={tx('Sistem uyarılarını aktar', 'Forward system alerts')} checked={st.eewForward} onChange={(v) => postNative({ type: 'eewSetForward', on: v })} />
-            {st.eewAccess
-              ? <Notice kind="green" icon="check">{tx('Bildirim erişimi açık.', 'Notification access granted.')}</Notice>
-              : (
-                <>
-                  <Notice kind="amber">{tx('Uyarıları okuyabilmek için “Bildirim erişimi” izni gerekir. Açılan ekranda Afet Takip’i etkinleştir.', 'Reading alerts needs “Notification access”. Enable Afet Takip on the screen that opens.')}</Notice>
-                  <button class="btn primary block" style="margin-top:10px" onClick={() => postNative({ type: 'eewOpenAccess' })}>{tx('Bildirim erişimi ver', 'Grant notification access')}</button>
-                </>
-              )}
-            <button class="btn block" style="margin-top:10px" onClick={() => postNative({ type: 'eewTest' })}>{tx('Siren aktarımını dene', 'Test siren forwarding')}</button>
-            {st.lastSystemAlert && <p class="small muted" style="margin:10px 0">{tx('Son sistem uyarısı', 'Last system alert')}: {st.lastSystemAlert.title} · {fmtRel(new Date(st.lastSystemAlert.receivedAt).toISOString())}</p>}
-            <Notice kind="amber">{tx(
-              'Sınır: Android sistemi uyarıyı yalnız telefonun bulunduğu bölge için üretir ve kendi konum ayarını kullanır; kayıtlı başka bir şehir için sistem uyarısı gelmez. Kayıtlı yerlerin için yukarıdaki deprem bildirimleri (deprem kaydedildikten sonra) çalışır.',
-              'Limit: Android only issues alerts for the area the phone is in, using its own location setting; there are no system alerts for other saved cities. For saved places, the earthquake notifications above (after the quake is recorded) apply.')}</Notice>
-          </>
-        )}
+          'Mevcut konumun için sarsıntı erken uyarısını Android’in kendi deprem uyarı sistemi verir ve uyarıyı doğrudan, sesli ve tam ekran gösterir; ek izin gerekmez. Telefonda Ayarlar → Güvenlik ve acil durum → Deprem uyarıları açık olmalı.',
+          'Android’s own earthquake alert system issues early warnings for your current location and shows them directly, with sound and full screen; no extra permission needed. Make sure Settings → Safety & emergency → Earthquake alerts is on.')}</p>
+        <Notice kind="amber">{tx(
+          'Android sistem uyarısını yalnız telefonun bulunduğu bölge için verir. Kayıtlı yerlerin için yukarıdaki deprem bildirimleri (deprem kaydedildikten sonra) çalışır.',
+          'Android only issues alerts for the area the phone is in. For saved places, the earthquake notifications above (after the quake is recorded) apply.')}</Notice>
       </div>
     </div>
   );
