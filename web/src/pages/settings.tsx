@@ -12,6 +12,7 @@ import { resetLocal, setLang, setState, setTheme, updatePrefs, useAppState } fro
 import { Ext, fmtMs, Notice, Switch, toast, ToggleRow } from '../ui.tsx';
 import type { DeliveryInfo } from './events.tsx';
 import { serverOnlyText, STANDALONE } from '../standalone.ts';
+import { NATIVE, nativeNotifyEnabled, nativeStatus, onNativeStatus, postNative, setNativeNotifyEnabled, type NativeStatus } from '../native.ts';
 import { detectDeviceLang, fmtDateTime, fmtDec, fmtRel, fmtTime, lang, tx } from '../i18n.ts';
 
 export function SettingsPage({ r }: { r: Route }) {
@@ -66,7 +67,7 @@ function Locations() {
 
   return (
     <div class="stack">
-      <p class="small muted" style="margin:0 4px">{STANDALONE
+      <p class="small muted" style="margin:0 4px">{STANDALONE && !NATIVE
         ? tx('Depremler listesindeki mesafeler bu konumlara göre hesaplanır. Mevcut konumun telefonundan alınır; diğer yerleri arayarak eklersin.', 'Distances in the Earthquakes list are calculated from these locations. Your current location comes from your device; search to add other places.')
         : tx('Buradaki her konumun çevresindeki depremler için bildirim alırsın. Mevcut konumun telefonundan alınır; diğer yerleri arayarak eklersin (konum izni gerekmez).', 'You receive notifications for earthquakes around every location listed here. Current location uses device GPS; add other places via search (no location permission needed).')}</p>
 
@@ -120,7 +121,7 @@ function Locations() {
           desc={tx('Nerede olursa olsun; konum izni gerekmez.', 'Anywhere in the world; no location permission needed.')}
           example={tx('Dünya genelinde deprem — Japonya · M 6,8 (Mw) · 03:12 · Kaynak: USGS', 'Worldwide earthquake — Japan · M 6.8 (Mw) · 03:12 · Source: USGS')} />
         {s.prefs.world.enabled && (
-          <div class="chips" style="margin-top:8px">{[5.5, 6, 6.5, 7, 7.5].map((m) => <button key={m} class="chip" aria-pressed={s.prefs.world.minMag === m} onClick={() => updatePrefs((p) => ({ ...p, world: { ...p.world, minMag: m } }))}>M {fmtDec(m)}+</button>)}</div>
+          <div class="chips" style="margin-top:8px">{BIG_QUAKE_STEPS.map((m) => <button key={m} class="chip" aria-pressed={s.prefs.world.minMag === m} onClick={() => updatePrefs((p) => ({ ...p, world: { ...p.world, minMag: m } }))}>M {fmtDec(m)}+</button>)}</div>
         )}
       </div>
 
@@ -139,7 +140,96 @@ function Locations() {
 }
 
 // ---------------- Bildirimler ----------------
+const BIG_QUAKE_STEPS = [4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5];
+
+/** Android uygulaması: bildirimleri sunucu olmadan telefon üretir. */
+function NotificationsNative() {
+  const s = useAppState();
+  const [st, setSt] = useState<NativeStatus | null>(nativeStatus());
+  const [on, setOn] = useState(nativeNotifyEnabled());
+  useEffect(() => onNativeStatus(setSt), []);
+  useEffect(() => { postNative({ type: 'hello' }); }, []);
+  const w = s.prefs.world;
+  const a = s.prefs.active;
+  const granted = st?.permission === 'granted';
+  const savedOn = s.prefs.saved.filter((x) => x.enabled).length;
+
+  return (
+    <div class="stack">
+      <div class="card">
+        <h3>{tx('Deprem bildirimleri', 'Earthquake notifications')}</h3>
+        <p class="small muted">{tx(
+          'Sunucu gerekmez: telefon AFAD, EMSC ve USGS verisini kendisi kontrol eder. Uygulama açıkken her dakika, kapalıyken Android’in izin verdiği aralıkla (yaklaşık 15 dakikada bir) bakılır.',
+          'No server needed: the phone checks AFAD, EMSC and USGS itself — every minute while the app is open, and at the interval Android allows (about every 15 minutes) while closed.')}</p>
+        <ToggleRow title={tx('Bu telefonda bildirim gönder', 'Send notifications on this phone')} checked={on} onChange={(v) => { setOn(v); setNativeNotifyEnabled(v); }} />
+        {on && st && (
+          <ToggleRow title={tx('Sürekli izleme (30 saniyede bir)', 'Always-on monitoring (every 30 seconds)')} checked={st.alwaysOn}
+            onChange={(v) => postNative({ type: 'setAlwaysOn', on: v })}
+            desc={st.alwaysOn
+              ? tx('Açık: uygulama kapalıyken de 30 saniyede bir kontrol edilir. Bildirim çubuğunda kalıcı “Deprem izleme açık” bildirimi görünür; biraz daha fazla pil ve veri kullanır.', 'On: checks every 30 seconds even when the app is closed. A permanent “Earthquake monitoring on” notification stays in the status bar; uses a bit more battery and data.')
+              : tx('Kapalı: uygulama açıkken dakikada bir, kapalıyken yaklaşık 15 dakikada bir kontrol edilir.', 'Off: checks every minute while the app is open, about every 15 minutes while closed.')} />
+        )}
+        {st && !granted && (
+          <>
+            <Notice kind="amber" icon="bell">{st.permission === 'denied'
+              ? tx('Bildirim izni kapalı. Telefon ayarlarından Afet Takip için bildirimlere izin ver.', 'Notification permission is off. Allow notifications for Afet Takip in phone settings.')
+              : tx('Bildirim göstermek için izin gerekiyor.', 'Permission is needed to show notifications.')}</Notice>
+            <button class="btn primary block" style="margin-top:10px" onClick={() => postNative({ type: 'requestPermission' })}><Icon name="bell" /> {tx('Bildirimlere izin ver', 'Allow notifications')}</button>
+          </>
+        )}
+        {granted && <button class="btn block" style="margin-top:10px" onClick={() => { postNative({ type: 'test' }); toast(tx('Test bildirimi gönderildi.', 'Test notification sent.')); }}>{tx('Test bildirimi gönder', 'Send test notification')}</button>}
+        {st?.watch.lastOkAt && <p class="small muted" style="margin:10px 0 0">{tx('Son kontrol', 'Last check')}: {fmtRel(st.watch.lastOkAt)}{st.watch.lastNotified ? ` · ${tx('son bildirim', 'last alert')} ${fmtRel(st.watch.lastNotified)}` : ''}</p>}
+      </div>
+
+      <div class="section-title">{tx('Büyük depremler (konumdan bağımsız)', 'Major earthquakes (any location)')}</div>
+      <div class="card">
+        <ToggleRow title={tx('Bu büyüklüğün üstündeki her deprem için bildir', 'Notify for every earthquake above this magnitude')} checked={w.enabled}
+          onChange={(v) => updatePrefs((p) => ({ ...p, world: { ...p.world, enabled: v } }))}
+          desc={tx('Nerede olursa olsun; konum izni gerekmez.', 'Anywhere; no location permission needed.')} />
+        {w.enabled && (
+          <div class="chips" style="margin-top:8px">{BIG_QUAKE_STEPS.map((m) => <button key={m} class="chip" aria-pressed={w.minMag === m} onClick={() => updatePrefs((p) => ({ ...p, world: { ...p.world, minMag: m } }))}>M {fmtDec(m)}+</button>)}</div>
+        )}
+      </div>
+
+      <div class="section-title">{tx('Konumların', 'Your locations')}</div>
+      <div class="card">
+        <p class="small" style="margin:0">
+          {tx('Mevcut konum', 'Current location')}: {a.enabled ? `${a.radiusKm} km · M ${fmtDec(a.minMag)}+` : tx('kapalı', 'off')} · {tx('Kayıtlı yer', 'Saved places')}: {savedOn}
+        </p>
+        <p class="small muted" style="margin:6px 0 0">{tx('Kayıtlı yerler için konum izni gerekmez; konumun kapalıyken de bildirim gelir.', 'Saved places need no location permission; alerts arrive even with location turned off.')}</p>
+        <a class="btn block" style="margin-top:10px" href="#/ayarlar/konumlar"><Icon name="pin" /> {tx('Konumları ve eşikleri düzenle', 'Edit locations and thresholds')}</a>
+      </div>
+
+      <div class="section-title">{tx('Android sistem erken uyarısı', 'Android system early warning')}</div>
+      <div class="card">
+        <p class="small muted" style="margin-top:0">{tx(
+          'Android’in kendi deprem uyarısı (Google Android Deprem Uyarı Sistemi) veya hücresel acil durum yayını geldiğinde uygulama bunu yakalar ve kendi siren kanalında tekrar gösterir. Sunucu gerekmez.',
+          'When Android’s own earthquake alert (Google Android Earthquake Alerts System) or a cell-broadcast emergency alert arrives, the app catches it and re-posts it on its siren channel. No server needed.')}</p>
+        {!st?.eewAvailable ? <Notice kind="amber">{tx('Bu sürümde yerel modül yok.', 'Native module not available in this build.')}</Notice> : (
+          <>
+            <ToggleRow title={tx('Sistem uyarılarını aktar', 'Forward system alerts')} checked={st.eewForward} onChange={(v) => postNative({ type: 'eewSetForward', on: v })} />
+            {st.eewAccess
+              ? <Notice kind="green" icon="check">{tx('Bildirim erişimi açık.', 'Notification access granted.')}</Notice>
+              : (
+                <>
+                  <Notice kind="amber">{tx('Uyarıları okuyabilmek için “Bildirim erişimi” izni gerekir. Açılan ekranda Afet Takip’i etkinleştir.', 'Reading alerts needs “Notification access”. Enable Afet Takip on the screen that opens.')}</Notice>
+                  <button class="btn primary block" style="margin-top:10px" onClick={() => postNative({ type: 'eewOpenAccess' })}>{tx('Bildirim erişimi ver', 'Grant notification access')}</button>
+                </>
+              )}
+            <button class="btn block" style="margin-top:10px" onClick={() => postNative({ type: 'eewTest' })}>{tx('Siren aktarımını dene', 'Test siren forwarding')}</button>
+            {st.lastSystemAlert && <p class="small muted" style="margin:10px 0">{tx('Son sistem uyarısı', 'Last system alert')}: {st.lastSystemAlert.title} · {fmtRel(new Date(st.lastSystemAlert.receivedAt).toISOString())}</p>}
+            <Notice kind="amber">{tx(
+              'Sınır: Android sistemi uyarıyı yalnız telefonun bulunduğu bölge için üretir ve kendi konum ayarını kullanır; kayıtlı başka bir şehir için sistem uyarısı gelmez. Kayıtlı yerlerin için yukarıdaki deprem bildirimleri (deprem kaydedildikten sonra) çalışır.',
+              'Limit: Android only issues alerts for the area the phone is in, using its own location setting; there are no system alerts for other saved cities. For saved places, the earthquake notifications above (after the quake is recorded) apply.')}</Notice>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Notifications({ r }: { r: Route }) {
+  if (STANDALONE && NATIVE) return <NotificationsNative />;
   if (STANDALONE) {
     return (
       <div class="card">

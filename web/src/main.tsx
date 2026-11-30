@@ -5,6 +5,7 @@ import './styles.css';
 import { App } from './app.tsx';
 import { getState, subscribe } from './state.ts';
 import { STANDALONE } from './standalone.ts';
+import { initNativeBridge } from './native.ts';
 
 function applyLook() {
   const s = getState();
@@ -37,4 +38,6 @@ if ('serviceWorker' in navigator && window.isSecureContext && !import.meta.env.D
   });
 }
 
-render(<App />, document.getElementById('app')!);
+initNativeBridge();
+
+render(<App />,document.getElementById('app')!);
