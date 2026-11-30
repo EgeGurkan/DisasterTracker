@@ -14,6 +14,7 @@ interface SystemEewNative {
   getAlwaysOn(): boolean;
   getWatchInfo(): { lastOkAt: number; lastNotifiedAt: number };
   ensureWatchRunning(): void;
+  readWebHtml(): Promise<string>;
   addListener(name: 'onSystemAlert', cb: (e: { json: string }) => void): Sub;
 }
 
@@ -33,6 +34,7 @@ export const setAlwaysOn = (on: boolean): void => N?.setAlwaysOn(on);
 export const getAlwaysOn = (): boolean => N?.getAlwaysOn() ?? false;
 export const getWatchInfo = () => N?.getWatchInfo() ?? null;
 export const ensureWatchRunning = (): void => N?.ensureWatchRunning();
+export const readWebHtml = async (): Promise<string | null> => { try { return (await N?.readWebHtml()) ?? null; } catch { return null; } };
 
 export function getLastAlert(): SystemAlert | null {
   const raw = N?.getLastAlert();

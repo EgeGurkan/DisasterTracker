@@ -2,17 +2,18 @@
 // CI, web'i `build:github` ile tek dosya olarak üretip Android assets klasörüne kopyalar.
 // Sunucusuz bildirimler: web arayüzü tercihleri köprüyle buraya yollar; deprem taraması (quakeWatch)
 // ve Android sistem erken uyarısı aktarımı (modules/system-eew) yerelde çalışır.
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, StatusBar, StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import * as Notifications from 'expo-notifications';
 import { ensureChannels, loadPrefs, loadStatus, runQuakeCheck, savePrefs, CH_QUAKE, type StoredPrefs } from './quakeWatch';
 import { registerQuakeTask } from './backgroundTask';
 import * as SystemEew from '../modules/system-eew';
-import { WEB_HTML } from './webHtml.generated';
 
 // file:// kökeni harita karolarını, yer aramayı ve bazı kaynakları engeller; gömülü sayfa gerçek https kökenle açılır.
-const SOURCE = { html: WEB_HTML, baseUrl: 'https://egegurkan.github.io/DisasterTracker/' };
+// Sayfa APK içindeki assets/web/index.html dosyasından okunur (JS paketine gömülmez).
+const BASE_URL = 'https://egegurkan.github.io/DisasterTracker/';
+const FILE_SOURCE = { uri: 'file:///android_asset/web/index.html' };
 const FOREGROUND_INTERVAL_MS = 60_000;
 
 Notifications.setNotificationHandler({
@@ -34,6 +35,10 @@ type FromWeb =
 export default function WebApp() {
   const ref = useRef<WebView>(null);
   const canGoBack = useRef(false);
+  const [source, setSource] = useState<{ html: string; baseUrl: string } | { uri: string } | null>(null);
+  useEffect(() => {
+    void SystemEew.readWebHtml().then((html) => setSource(html ? { html, baseUrl: BASE_URL } : FILE_SOURCE));
+  }, []);
 
   const sendStatus = useCallback(async () => {
     const perm = await Notifications.getPermissionsAsync().catch(() => null);
@@ -123,9 +128,9 @@ export default function WebApp() {
   return (
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor="#0A1324" />
-      <WebView
+      {source && <WebView
         ref={ref}
-        source={SOURCE}
+        source={source}
         originWhitelist={['*']}
         allowFileAccess
         allowUniversalAccessFromFileURLs
@@ -137,7 +142,7 @@ export default function WebApp() {
         onLoadEnd={() => { void sendStatus(); }}
         onNavigationStateChange={(s) => { canGoBack.current = s.canGoBack; }}
         style={styles.web}
-      />
+      />}
     </View>
   );
 }

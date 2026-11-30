@@ -69,6 +69,11 @@ class SystemEewModule : Module() {
       }
     }
 
+    // Gömülü web arayüzünü (assets/web/index.html) okur; WebView onu https kökenle açar.
+    AsyncFunction("readWebHtml") {
+      ctx.assets.open("web/index.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+    }
+
     Function("testForward") {
       SystemEewListener.forward(ctx, "TEST · deneme", "TEST · Bu bir aktarım denemesidir, gerçek uyarı değildir.", "test")
     }
