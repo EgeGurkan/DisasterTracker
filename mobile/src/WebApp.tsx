@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, StatusBar, StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import * as Notifications from 'expo-notifications';
+import * as Location from 'expo-location';
 import { ensureChannels, loadPrefs, loadStatus, runQuakeCheck, savePrefs, CH_QUAKE, type StoredPrefs } from './quakeWatch';
 import { registerQuakeTask } from './backgroundTask';
 import * as SystemEew from '../modules/system-eew';
@@ -30,7 +31,64 @@ type FromWeb =
   | { type: 'eewOpenAccess' }
   | { type: 'eewSetForward'; on: boolean }
   | { type: 'eewTest' }
-  | { type: 'setAlwaysOn'; on: boolean };
+  | { type: 'setAlwaysOn'; on: boolean }
+  | { type: 'geo'; id: number; highAccuracy?: boolean; maxAge?: number };
+
+// WebView'in kendi konum izni akışı (react-native-webview) yalnız ACCESS_FINE_LOCATION ister; Android 12+
+// bunu COARSE olmadan yok sayar, "yaklaşık konum" seçilirse de reddedilmiş sayar. Bu yüzden sayfadaki
+// navigator.geolocation, expo-location kullanan yerel köprüyle değiştirilir.
+const GEO_SHIM = `(function(){
+  if (window.__afetGeoShim || !window.ReactNativeWebView) return; window.__afetGeoShim = true;
+  var seq = 0, pending = {}, watches = {};
+  function err(code, msg){ return { code: code, message: msg || '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }; }
+  function ask(opts, ok, fail){
+    var id = ++seq, done = false, t = null;
+    var timeout = opts && typeof opts.timeout === 'number' && isFinite(opts.timeout) ? Math.max(opts.timeout, 30000) : 0;
+    pending[id] = function(r){ if (done) return; done = true; if (t) clearTimeout(t); delete pending[id];
+      if (r && r.coords) { ok && ok(r); } else { fail && fail(err((r && r.code) || 2, r && r.message)); } };
+    if (timeout) t = setTimeout(function(){ if (pending[id]) pending[id]({ code: 3, message: 'Timeout' }); }, timeout);
+    window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'geo', id: id, highAccuracy: !!(opts && opts.enableHighAccuracy), maxAge: (opts && opts.maximumAge) || 0 }));
+  }
+  window.__afetGeo = function(id, r){ var f = pending[id]; if (f) f(r); };
+  var geo = {
+    getCurrentPosition: function(ok, fail, opts){ ask(opts, ok, fail); },
+    watchPosition: function(ok, fail, opts){ var w = ++seq + 100000; watches[w] = setInterval(function(){ if (watches[w]) ask(opts, ok, fail); }, 15000); ask(opts, ok, fail); return w; },
+    clearWatch: function(w){ if (watches[w]) { clearInterval(watches[w]); delete watches[w]; } }
+  };
+  try { Object.defineProperty(Navigator.prototype, 'geolocation', { configurable: true, get: function(){ return geo; } }); } catch (e) {}
+  try { Object.defineProperty(navigator, 'geolocation', { configurable: true, get: function(){ return geo; } }); } catch (e) {}
+})(); true;`;
+
+type GeoReply = { code: number; message: string } | { timestamp: number; coords: Record<string, number | null> };
+
+async function nativePosition(highAccuracy: boolean, maxAge: number): Promise<GeoReply> {
+  let perm = await Location.getForegroundPermissionsAsync();
+  if (!perm.granted && perm.canAskAgain) perm = await Location.requestForegroundPermissionsAsync();
+  if (!perm.granted) return { code: 1, message: 'Permission denied' };
+  if (!(await Location.hasServicesEnabledAsync().catch(() => true))) {
+    // Konum servisleri kapalıysa Android'in "Konumu aç" penceresini göster.
+    await Location.enableNetworkProviderAsync().catch(() => {});
+    if (!(await Location.hasServicesEnabledAsync().catch(() => false))) return { code: 2, message: 'Location services off' };
+  }
+  const toWeb = (p: Location.LocationObject): GeoReply => ({
+    timestamp: p.timestamp,
+    coords: {
+      latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy ?? 1000,
+      altitude: p.coords.altitude ?? null, altitudeAccuracy: p.coords.altitudeAccuracy ?? null,
+      heading: p.coords.heading ?? null, speed: p.coords.speed ?? null,
+    },
+  });
+  if (maxAge > 0) {
+    const last = await Location.getLastKnownPositionAsync({ maxAge }).catch(() => null);
+    if (last) return toWeb(last);
+  }
+  try {
+    return toWeb(await Location.getCurrentPositionAsync({ accuracy: highAccuracy ? Location.Accuracy.High : Location.Accuracy.Balanced }));
+  } catch {
+    const last = await Location.getLastKnownPositionAsync().catch(() => null);
+    return last ? toWeb(last) : { code: 2, message: 'Position unavailable' };
+  }
+}
 
 export default function WebApp() {
   const ref = useRef<WebView>(null);
@@ -87,6 +145,11 @@ export default function WebApp() {
   const onMessage = useCallback(async (e: WebViewMessageEvent) => {
     let msg: FromWeb;
     try { msg = JSON.parse(e.nativeEvent.data) as FromWeb; } catch { return; }
+    if (msg.type === 'geo') {
+      const r = await nativePosition(!!msg.highAccuracy, Number(msg.maxAge) || 0).catch((): GeoReply => ({ code: 2, message: 'Position unavailable' }));
+      ref.current?.injectJavaScript(`window.__afetGeo && window.__afetGeo(${Number(msg.id)}, ${JSON.stringify(r)}); true;`);
+      return;
+    }
     switch (msg.type) {
       case 'prefs':
         await savePrefs(msg.data);
@@ -137,6 +200,8 @@ export default function WebApp() {
         javaScriptEnabled
         domStorageEnabled
         geolocationEnabled
+        injectedJavaScriptBeforeContentLoaded={GEO_SHIM}
+        injectedJavaScript={GEO_SHIM}
         setSupportMultipleWindows={false}
         onMessage={onMessage}
         onLoadEnd={() => { void sendStatus(); }}
