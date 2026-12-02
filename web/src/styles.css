@@ -525,7 +525,9 @@ details > summary::-webkit-details-marker { display: none; }
 .list-link .t { font-weight: 700; }
 .list-link .d { font-size: .84rem; color: var(--muted); }
 
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(108px + env(safe-area-inset-bottom)); background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 16px; z-index: 1200; max-width: calc(100% - 32px); font-weight: 650; box-shadow: var(--shadow-lg); animation: up .2s ease; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(108px + env(safe-area-inset-bottom)); background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 16px; z-index: 1200; width: max-content; max-width: calc(100% - 32px); font-weight: 650; box-shadow: var(--shadow-lg); animation: toast-up .2s ease; }
+/* Balon baştan ortada çıkar: animasyon yatay ortalamayı bozmaz */
+@keyframes toast-up { from { transform: translate(-50%, 24px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 @media (min-width: 768px) { .toast { bottom: 28px; } }
 /* Yenileme */
 .refresh-btn.busy svg { animation: sp 0.9s linear infinite; }
@@ -807,3 +809,18 @@ button.kpi:active { transform: scale(.98); }
 
 /* Etiket grupları: her kelime büyük harfle */
 .chips.cap > .chip, .map-legend.cap span { text-transform: capitalize; }
+
+/* Ayar satırları: anahtar başlık satırında durur, açıklama ve örnek tüm genişliği kullanır (sağda boşluk kalmaz) */
+.toggle-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: start; }
+.toggle-row > .txt { display: contents; }
+.toggle-row > .txt > * { grid-column: 1 / -1; }
+.toggle-row > .txt > :first-child { grid-column: 1; grid-row: 1; align-self: center; }
+.toggle-row > .txt > * + * { margin-top: 6px; }
+.toggle-row > :not(.txt) { grid-column: 2; grid-row: 1; margin-top: 0; align-self: center; }
+
+/* Doldurulan sayfalarda (Afetler, Harita) üst hizalar: araç çubuğu ile ayrıntı paneli aynı çizgiden başlar */
+.page-fill .split-main > .toolbar { margin-top: 0; }
+/* Harita: ekranı kaydırmadan kalan yüksekliği doldurur */
+.page-fill .split-main > .map-wrap { flex: 1 1 auto; min-height: 0; }
+.page-fill .map.map-full { height: 100%; min-height: 0; }
+.page-fill .split-main > p { margin: 8px 4px 0; }

@@ -13,7 +13,7 @@ export function MenuPage() {
     ...(STANDALONE ? [] : [{ id: 'sohbet', t: tx('Sohbet', 'Chat'), d: tx('Bölgesel topluluk odaları (isteğe bağlı)', 'Regional community rooms (optional)'), i: 'chat' }]),
     { id: 'hazirlik', t: tx('Hazırlık', 'Preparedness'), d: tx('Rehber, aile planı, afet çantam, zemin ve sigorta', 'Guide, family plan, emergency kit, ground & insurance'), i: 'backpack' },
     { id: 'ayarlar', t: tx('Ayarlar', 'Settings'), d: tx('Konumlarım, bildirimler, acil kişiler, görünüm, gizlilik', 'Locations, notifications, emergency contacts, theme & privacy'), i: 'gear' },
-    { id: 'hakkinda', t: tx('Hakkında', 'About'), d: tx('Özellikler, veri kaynakları, gizlilik (README)', 'Features, data sources, privacy (README)'), i: 'info' },
+    { id: 'hakkinda', t: tx('Hakkında', 'About'), d: tx('Özellikler, veri kaynakları, gizlilik', 'Features, data sources, privacy'), i: 'info' },
   ];
   const themes: [ThemeMode, string, string][] = [
     ['system', tx('Sistem', 'System'), 'eye'],

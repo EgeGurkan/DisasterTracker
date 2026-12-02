@@ -375,7 +375,7 @@ export function EventsPage({ r }: { r: Route }) {
               : <DisasterRow key={`dis-${row.dis.id}`} d={row.dis} ref0={ref} current={row.dis.id === selectedDis} />)}
           </ul>
         )}
-        {!hasAnyData && !err && <div class="card empty"><span class="spin" aria-label={tx('Yükleniyor', 'Loading')} /></div>}
+        {!hasAnyData && !err && rows.length === 0 && <div class="card empty"><span class="spin" aria-label={tx('Yükleniyor', 'Loading')} /></div>}
       </div>
       {wide ? (detailNode && (
         <aside class="detail-pane" key={selectedEq ?? selectedDis ?? ''} aria-label={tx('Afet ayrıntısı', 'Disaster details')}>

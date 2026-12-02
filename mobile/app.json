@@ -35,7 +35,12 @@
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
-      ]
+      ],
+      "splash": {
+        "image": "./assets/splash-blank.png",
+        "backgroundColor": "#0A1729",
+        "resizeMode": "contain"
+      }
     },
     "plugins": [
       [

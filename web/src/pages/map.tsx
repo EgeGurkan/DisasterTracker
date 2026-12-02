@@ -272,8 +272,8 @@ export function MapPage({ r }: { r: Route }) {
       : null;
 
   return (
-    <div class={wide && hasSelection ? 'split has-detail' : ''}>
-      <div>
+    <div class={`split ${wide && hasSelection ? 'has-detail' : ''}`}>
+      <div class="split-main">
         <FilterBar right={<a class="btn sm" href="#/afetler" aria-label={tx('Liste görünümü', 'List view')}><Icon name="menu" /><span class="hide-sm">{tx('Liste', 'List')}</span></a>} />
         <div class="map-wrap">
           <div ref={el} class="map map-full" role="region" aria-label={tx('Afet haritası. Aynı bilgiler Afetler listesinde metin olarak da var.', 'Disaster map. The same information is available as text in the Disasters list.')} />
