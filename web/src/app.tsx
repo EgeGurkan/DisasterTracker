@@ -155,13 +155,13 @@ export function App() {
       <nav class="sidenav" aria-label={tx('Ana menü', 'Main menu')}>
         <div class="brand"><BrandMark /> {appName}</div>
         {nav.filter((n) => n.id !== 'menu').map((n) => (
-          <a key={n.id} href={`#/${n.id}`} class={n.id === 'acil' ? 'sos' : ''} aria-current={sec === n.id ? 'page' : undefined}>
-            <Icon name={n.icon} />{n.label}
+          <a key={n.id} href={`#/${n.id}`} class={n.id === 'acil' ? 'sos' : ''} aria-current={sec === n.id ? 'page' : undefined} title={n.label}>
+            <Icon name={n.icon} /><span>{n.label}</span>
           </a>
         ))}
-        <div class="group">{tx('Diğer', 'More')}</div>
+        <div class="group" role="separator">{tx('Diğer', 'More')}</div>
         {more.map((n) => (
-          <a key={n.id} href={`#/${n.id}`} aria-current={sec === n.id ? 'page' : undefined}><Icon name={n.icon} />{n.label}</a>
+          <a key={n.id} href={`#/${n.id}`} aria-current={sec === n.id ? 'page' : undefined} title={n.label}><Icon name={n.icon} /><span>{n.label}</span></a>
         ))}
       </nav>
       <div class="content">

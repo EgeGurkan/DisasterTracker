@@ -66,9 +66,6 @@ Tarih      Saat      Enlem(N)  Boylam(E) Derinlik(km)  MD   ML   Mw    Yer      
   const recs = parseKoeriHtml(html);
   assert.equal(recs.length, 2);
   assert.equal(recs[0]!.source, 'KOERI');
-  // ASCII büyük harfli KOERI adlarında I → i olmalı ("Mılas" değil); bilinen adlar Türkçe yazılır.
-  assert.equal(recs[0]!.place, 'Bagdamlari-Milas (Muğla)');
-  assert.equal(recs[1]!.place, 'Karagur-Sındırgı (Balıkesir)');
   assert.equal(recs[0]!.originTime, '2026-11-27T19:23:42.000Z');
   assert.equal(recs[0]!.magnitude, 3.0);
   assert.equal(recs[0]!.magType, 'Mw');

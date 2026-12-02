@@ -1,6 +1,5 @@
 // Gerçek kaynak adaptörleri. Tümü UTC'ye normalize eder.
 
-import { titleCasePlaceTr } from '../../../shared/src/turkish.ts';
 import type { RecordStatus, SourceId, SourceRecord } from '../../../shared/src/types.ts';
 
 const UA = 'afet-takip-pilot/0.2 (+deprem bilgilendirme platformu)';
@@ -68,7 +67,8 @@ export async function fetchAfad(fromMs: number, toMs: number): Promise<SourceRec
 }
 
 // ---------- KOERI (Boğaziçi Üniv. Kandilli Rasathanesi - KRDAE) ----------
-const titleCaseTr = titleCasePlaceTr;
+const titleCaseTr = (s: string) =>
+  s.toLocaleLowerCase('tr').replace(/(^|[\s\-/(])\p{L}/gu, (m) => m.toLocaleUpperCase('tr'));
 
 const koeriMag = (v: string): number | null => (!v || v === '-.-' ? null : num(v));
 

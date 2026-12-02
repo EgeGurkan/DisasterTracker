@@ -107,7 +107,13 @@ export async function searchPlaces(q: string): Promise<{ results: PlaceResult[];
 /** Yeni bir yeri bildirimleri açık olarak kaydeder; aynı yer varsa onu döner. */
 export function addPlace(p: { name: string; lat: number; lon: number; label?: string; radiusKm?: number; minMag?: number }): SavedLocation {
   const existing = getState().prefs.saved.find((l) => Math.abs(l.lat - p.lat) < 0.005 && Math.abs(l.lon - p.lon) < 0.005);
-  if (existing) return existing;
+  if (existing) {
+    // Aynı yer yeniden eklenirken seçilen yarıçap ve eşik uygulanır.
+    if (p.radiusKm == null && p.minMag == null) return existing;
+    const upd: SavedLocation = { ...existing, enabled: true, radiusKm: p.radiusKm ?? existing.radiusKm, minMag: p.minMag ?? existing.minMag };
+    updatePrefs((x) => ({ ...x, saved: x.saved.map((l) => (l.id === existing.id ? upd : l)) }));
+    return upd;
+  }
   const loc: SavedLocation = { id: `loc${Date.now()}`, label: p.label ?? '', place: p.name, lat: p.lat, lon: p.lon, enabled: true, radiusKm: p.radiusKm ?? 100, minMag: p.minMag ?? 3.5 };
   updatePrefs((x) => ({ ...x, saved: [...x.saved, loc] }));
   return loc;

@@ -66,6 +66,90 @@ function PlaceSearch({ onPick }: { onPick: (r: PlaceResult) => void }) {
   );
 }
 
+const MAG_STEPS = [2.5, 3, 3.5, 4, 4.5, 5];
+
+/** Bildirim yarıçapı ve en küçük büyüklük seçimi (yeni yer ekleme ve yer ayarlarında ortak). */
+function AlertRangeFields({ radiusKm, minMag, onChange, idPrefix }: {
+  radiusKm: number; minMag: number; onChange: (p: { radiusKm?: number; minMag?: number }) => void; idPrefix: string;
+}) {
+  return (
+    <>
+      <div class="field">
+        <span class="label">{tx('Yarıçap', 'Radius')}</span>
+        <div class="chips" role="group" aria-label={tx('Yarıçap', 'Radius')}>
+          {RADIUS_SHORTCUTS.map((k) => <button type="button" key={k} class="chip" aria-pressed={radiusKm === k} onClick={() => onChange({ radiusKm: k })}>{k} km</button>)}
+          <label class="sr-only" for={`${idPrefix}-r`}>{tx('Elle yarıçap (km)', 'Custom radius (km)')}</label>
+          <input id={`${idPrefix}-r`} class="input" style="width:96px;min-height:44px" type="number" inputMode="numeric" min={1} max={2000} value={radiusKm}
+            onInput={(e) => { const n = Number((e.target as HTMLInputElement).value); if (n > 0) onChange({ radiusKm: Math.min(2000, n) }); }} />
+        </div>
+      </div>
+      <div class="field">
+        <span class="label">{tx('En küçük büyüklük', 'Minimum magnitude')}</span>
+        <div class="chips" role="group" aria-label={tx('Büyüklük eşiği', 'Magnitude threshold')}>
+          {MAG_STEPS.map((m) => <button type="button" key={m} class="chip" aria-pressed={minMag === m} onClick={() => onChange({ minMag: m })}>M {fmtDec(m)}+</button>)}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Aramadan seçilen yer eklenmeden önce: haritada önizleme, yarıçap ve büyüklük eşiği. */
+function NewPlaceStep({ place, onBack, onAdd }: { place: PlaceResult; onBack: () => void; onAdd: (radiusKm: number, minMag: number) => void }) {
+  const [radiusKm, setRadius] = useState(100);
+  const [minMag, setMinMag] = useState(3.5);
+  const el = useRef<HTMLDivElement>(null);
+  const circ = useRef<L.Circle | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  useEffect(() => {
+    if (!el.current) return;
+    const map = L.map(el.current, { zoomControl: false, attributionControl: true }).setView([place.lat, place.lon], 8);
+    tileLayer().addTo(map);
+    const icon = L.divIcon({ className: '', html: '<div style="width:20px;height:20px;border-radius:50%;background:#0A6F78;border:4px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.4)"></div>', iconSize: [20, 20], iconAnchor: [10, 10] });
+    L.marker([place.lat, place.lon], { icon, interactive: false }).addTo(map);
+    circ.current = L.circle([place.lat, place.lon], { radius: radiusKm * 1000, color: '#0A6F78', weight: 1.5, fillOpacity: 0.08, interactive: false }).addTo(map);
+    mapRef.current = map;
+    setTimeout(() => { if (!mapRef.current) return; map.invalidateSize(); map.fitBounds(circ.current!.getBounds(), { padding: [12, 12], animate: false }); }, 250);
+    return () => { map.remove(); mapRef.current = null; };
+  }, []);
+  const firstRadius = useRef(true);
+  useEffect(() => {
+    // İlk çizimde harita henüz boyutlanmadı; görünüm yukarıdaki zamanlayıcıda oturtulur.
+    if (firstRadius.current) { firstRadius.current = false; return; }
+    circ.current?.setRadius(radiusKm * 1000);
+    if (mapRef.current && circ.current) mapRef.current.fitBounds(circ.current.getBounds(), { padding: [12, 12], animate: false });
+  }, [radiusKm]);
+  return (
+    <div class="stack">
+      <div class="row" style="gap:12px">
+        <span class="ic-round"><Icon name="pin" /></span>
+        <div style="flex:1;min-width:0">
+          <strong style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{place.name}</strong>
+          <span class="small muted" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{place.detail}</span>
+        </div>
+      </div>
+      <div ref={el} class="map small" role="img" aria-label={tx(`${place.name} çevresinde ${radiusKm} km bildirim alanı`, `${radiusKm} km alert area around ${place.name}`)} />
+      <p class="small muted" style="margin:0 4px">
+        {isEn()
+          ? `You will be notified for M ${fmtDec(minMag)}+ earthquakes within ${radiusKm} km of ${place.name}.`
+          : `${dative(place.name)} ${radiusKm} km içindeki M ${fmtDec(minMag)} ve üzeri depremler için bildirim alacaksın.`}
+      </p>
+      <AlertRangeFields radiusKm={radiusKm} minMag={minMag} idPrefix="np"
+        onChange={(p) => { if (p.radiusKm != null) setRadius(p.radiusKm); if (p.minMag != null) setMinMag(p.minMag); }} />
+      <div class="row">
+        <button type="button" class="btn ghost" onClick={onBack}>{tx('Geri', 'Back')}</button>
+        <span class="spacer" />
+        <button type="button" class="btn primary" onClick={() => onAdd(radiusKm, minMag)}><Icon name="plus" /> {tx('Ekle', 'Add')}</button>
+      </div>
+    </div>
+  );
+}
+
+function addedToast(name: string, radiusKm: number, minMag: number): string {
+  return isEn()
+    ? `${name} added. You will be notified for M ${fmtDec(minMag)}+ earthquakes within ${radiusKm} km of ${name}.`
+    : `${name} eklendi. ${dative(name)} ${radiusKm} km içindeki M ${fmtDec(minMag)}+ depremler için bildirim alacaksın.`;
+}
+
 /** Depremler ekranındaki konum düğmesinin açtığı panel. */
 export function LocationSheet({ selectedId, onSelect, onClose }: { selectedId: string; onSelect: (id: string) => void; onClose: () => void }) {
   const s = useAppState();
@@ -87,18 +171,26 @@ export function LocationSheet({ selectedId, onSelect, onClose }: { selectedId: s
       onClose();
     } else toast(r.message);
   };
-  const pick = (r: PlaceResult) => {
-    const loc = addPlace({ name: r.name, lat: r.lat, lon: r.lon });
+  const [pending, setPending] = useState<PlaceResult | null>(null);
+  const add = (r: PlaceResult, radiusKm?: number, minMag?: number) => {
+    const loc = addPlace({ name: r.name, lat: r.lat, lon: r.lon, radiusKm, minMag });
     onSelect(loc.id);
     toast(NO_NOTIFY
       ? tx(`${r.name} seçildi; mesafeler buna göre gösteriliyor.`, `${r.name} selected; distances are calculated from it.`)
-      : isEn()
-        ? `${r.name} added. You will be notified for M 3.5+ earthquakes within 100 km of ${r.name}.`
-        : `${r.name} eklendi. ${dative(r.name)} 100 km içindeki M 3,5+ depremler için bildirim alacaksın.`);
+      : addedToast(r.name, loc.radiusKm, loc.minMag));
     onClose();
   };
+  // Bildirimli sürümde yer eklenmeden önce yarıçap ve büyüklük eşiği seçtirilir.
+  const pick = (r: PlaceResult) => { if (NO_NOTIFY) add(r); else setPending(r); };
 
   if (editing) return <PlaceEditor loc={editing} onClose={() => setEditing(null)} />;
+  if (pending) {
+    return (
+      <Sheet title={tx('Yer ekle', 'Add place')} onClose={onClose}>
+        <NewPlaceStep place={pending} onBack={() => setPending(null)} onAdd={(rk, mm) => add(pending, rk, mm)} />
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet title={tx('Konum seç', 'Select location')} onClose={onClose}>
@@ -153,14 +245,17 @@ export function LocationSheet({ selectedId, onSelect, onClose }: { selectedId: s
 
 /** Ayarlar ekranında "Yer ekle": yalnız arama + mevcut konum. */
 export function AddPlaceSheet({ onClose }: { onClose: () => void }) {
-  const pick = (r: PlaceResult) => {
-    addPlace({ name: r.name, lat: r.lat, lon: r.lon });
-    toast(NO_NOTIFY ? tx(`${r.name} eklendi.`, `${r.name} added.`) : tx(`${r.name} eklendi; bildirimleri açık.`, `${r.name} added; notifications enabled.`));
+  const [pending, setPending] = useState<PlaceResult | null>(null);
+  const add = (r: PlaceResult, radiusKm?: number, minMag?: number) => {
+    const loc = addPlace({ name: r.name, lat: r.lat, lon: r.lon, radiusKm, minMag });
+    toast(NO_NOTIFY ? tx(`${r.name} eklendi.`, `${r.name} added.`) : addedToast(r.name, loc.radiusKm, loc.minMag));
     onClose();
   };
   return (
     <Sheet title={tx('Yer ekle', 'Add place')} onClose={onClose}>
-      <PlaceSearch onPick={pick} />
+      {pending
+        ? <NewPlaceStep place={pending} onBack={() => setPending(null)} onAdd={(rk, mm) => add(pending, rk, mm)} />
+        : <PlaceSearch onPick={(r) => { if (NO_NOTIFY) add(r); else setPending(r); }} />}
     </Sheet>
   );
 }
@@ -226,21 +321,7 @@ export function PlaceEditor({ loc, onClose }: { loc: SavedLocation; onClose: () 
         <div ref={el} class="map small" role="application" aria-label={tx('Konumu düzeltmek için haritaya dokun veya işareti sürükle', 'Tap map or drag pin to adjust location')} />
         <span class="small muted">{tx('Haritaya dokun veya işareti sürükle.', 'Tap the map or drag the pin.')}</span>
       </div>
-      <div class="field">
-        <span class="label">{tx('Yarıçap', 'Radius')}</span>
-        <div class="chips" role="group" aria-label={tx('Yarıçap', 'Radius')}>
-          {RADIUS_SHORTCUTS.map((k) => <button type="button" key={k} class="chip" aria-pressed={l.radiusKm === k} onClick={() => setL({ ...l, radiusKm: k })}>{k} km</button>)}
-          <label class="sr-only" for="pl-r">{tx('Elle yarıçap (km)', 'Custom radius (km)')}</label>
-          <input id="pl-r" class="input" style="width:96px;min-height:44px" type="number" inputMode="numeric" min={1} max={2000} value={l.radiusKm}
-            onInput={(e) => { const n = Number((e.target as HTMLInputElement).value); if (n > 0) setL({ ...l, radiusKm: n }); }} />
-        </div>
-      </div>
-      <div class="field">
-        <span class="label">{tx('En küçük büyüklük', 'Minimum magnitude')}</span>
-        <div class="chips" role="group" aria-label={tx('Büyüklük eşiği', 'Magnitude threshold')}>
-          {[2.5, 3, 3.5, 4, 4.5, 5].map((m) => <button type="button" key={m} class="chip" aria-pressed={l.minMag === m} onClick={() => setL({ ...l, minMag: m })}>M {fmtDec(m)}+</button>)}
-        </div>
-      </div>
+      <AlertRangeFields radiusKm={l.radiusKm} minMag={l.minMag} idPrefix="pl" onChange={(p) => setL((x) => ({ ...x, ...p }))} />
       <div class="row" style="margin-top:6px">
         <button class="btn ghost" onClick={remove} style="color:var(--red)"><Icon name="trash" /> {tx('Kaldır', 'Remove')}</button>
         <span class="spacer" />

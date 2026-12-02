@@ -355,6 +355,7 @@ export function EventsPage({ r }: { r: Route }) {
         <PullToRefresh onRefresh={reloadAll} loading={busy && hasAnyData} />
         <FilterBar right={<RefreshButton loading={busy} onClick={reloadAll} />}
           status={<span style="display:inline-flex;align-items:center;gap:5px"><span class={`dot-live ${age.ok && !offline ? '' : 'off'}`} aria-hidden="true" />{offline ? tx('Çevrimdışı kopya', 'Offline copy') : age.text}</span>} />
+        {rows.length > 0 && <Overview rows={rows} hours={s.filters.hours} ref0={ref} />}
         {globalFallback && (
           <div style="margin-bottom:8px">
             <Notice kind="teal" icon="globe">
@@ -384,6 +385,65 @@ export function EventsPage({ r }: { r: Route }) {
         <Sheet title={tx('Afet ayrıntısı', 'Disaster details')} onClose={() => go('/afetler')}>{detailNode}</Sheet>
       ) : null}
     </div>
+  );
+}
+
+/** Listenin üstündeki özet kartları: kayıt sayısı (zaman dağılımıyla), en büyük, en yakın ve diğer afetler. */
+function Overview({ rows, hours, ref0 }: { rows: CombinedRow[]; hours: number; ref0: RefPoint | null }) {
+  const sum = useMemo(() => {
+    const eqs = rows.filter((r): r is Extract<CombinedRow, { kind: 'eq' }> => r.kind === 'eq').map((r) => r.eq);
+    const dis = rows.filter((r) => r.kind === 'dis').length;
+    let top: ListEvent | null = null;
+    let near: { e: ListEvent; km: number } | null = null;
+    for (const e of eqs) {
+      if (e.magnitude != null && (top?.magnitude == null || e.magnitude > top.magnitude)) top = e;
+      const d = distanceTo(ref0, e.lat, e.lon);
+      if (d != null && (!near || d < near.km)) near = { e, km: d };
+    }
+    // Zaman dağılımı: seçili aralık 12 dilime bölünür, en eski solda.
+    const bins = new Array<number>(12).fill(0);
+    const span = Math.max(1, hours) * 3_600_000;
+    const now = Date.now();
+    for (const e of eqs) {
+      const age = now - new Date(e.originTime).getTime();
+      if (age < 0 || age >= span) continue;
+      bins[11 - Math.floor((age / span) * 12)]!++;
+    }
+    const strong = eqs.filter((e) => (e.magnitude ?? 0) >= 4).length;
+    return { eqCount: eqs.length, dis, top, near, bins, strong };
+  }, [rows, hours, ref0]);
+  const max = Math.max(1, ...sum.bins);
+  const winLabel = hourOptions().find(([h]) => h === hours)?.[1] ?? `${hours} ${tx('saat', 'h')}`;
+  return (
+    <section class="kpis" aria-label={tx('Özet', 'Overview')}>
+      <div class="kpi">
+        <span class="kpi-k"><Icon name="quake" />{tx('Deprem', 'Earthquakes')}</span>
+        <span class="kpi-v">{sum.eqCount}</span>
+        <span class="kpi-d">{winLabel}{sum.strong > 0 ? ` · ${sum.strong} × M4+` : ''}</span>
+        <span class="kpi-bars" aria-hidden="true">{sum.bins.map((b, i) => <i key={i} style={{ height: `${Math.max(6, (b / max) * 100)}%`, opacity: b ? 1 : 0.35 }} />)}</span>
+      </div>
+      {sum.top && (
+        <button type="button" class="kpi" onClick={() => go(`/olay/${encodeURIComponent(sum.top!.id)}`)}>
+          <span class="kpi-k"><Icon name="chart" />{tx('En büyük', 'Strongest')}</span>
+          <span class="kpi-v">M {fmtNum(sum.top.magnitude!)}</span>
+          <span class="kpi-d">{sum.top.place}</span>
+        </button>
+      )}
+      {sum.near && (
+        <button type="button" class="kpi" onClick={() => go(`/olay/${encodeURIComponent(sum.near!.e.id)}`)}>
+          <span class="kpi-k"><Icon name="locate" />{tx('En yakın', 'Nearest')}</span>
+          <span class="kpi-v">{fmtKm(sum.near.km)}</span>
+          <span class="kpi-d">{sum.near.e.magnitude != null ? `M ${fmtNum(sum.near.e.magnitude)} · ` : ''}{sum.near.e.place}</span>
+        </button>
+      )}
+      {sum.dis > 0 && (
+        <div class="kpi">
+          <span class="kpi-k"><Icon name="layers" />{tx('Diğer afetler', 'Other hazards')}</span>
+          <span class="kpi-v">{sum.dis}</span>
+          <span class="kpi-d">{tx('Aktif ve son kayıtlar', 'Active & recent')}</span>
+        </div>
+      )}
+    </section>
   );
 }
 

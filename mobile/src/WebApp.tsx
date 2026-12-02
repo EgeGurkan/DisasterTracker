@@ -3,7 +3,8 @@
 // Sunucusuz bildirimler: web arayüzü tercihleri köprüyle buraya yollar; deprem taraması (quakeWatch)
 // ve Android sistem erken uyarısı aktarımı (modules/system-eew) yerelde çalışır.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Linking, StatusBar, StyleSheet, View } from 'react-native';
+import { Alert, AppState, BackHandler, Linking, StatusBar, StyleSheet, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
@@ -34,7 +35,7 @@ type FromWeb =
   | { type: 'eewTest' }
   | { type: 'setAlwaysOn'; on: boolean }
   | { type: 'requestBackgroundLocation' }
-  | { type: 'geo'; id: number; highAccuracy?: boolean; maxAge?: number };
+  | { type: 'geo'; id: number; highAccuracy?: boolean; maxAge?: number; lang?: string };
 
 // WebView'in kendi konum izni akışı (react-native-webview) yalnız ACCESS_FINE_LOCATION ister; Android 12+
 // bunu COARSE olmadan yok sayar, "yaklaşık konum" seçilirse de reddedilmiş sayar. Bu yüzden sayfadaki
@@ -49,7 +50,7 @@ const GEO_SHIM = `(function(){
     pending[id] = function(r){ if (done) return; done = true; if (t) clearTimeout(t); delete pending[id];
       if (r && r.coords) { ok && ok(r); } else { fail && fail(err((r && r.code) || 2, r && r.message)); } };
     if (timeout) t = setTimeout(function(){ if (pending[id]) pending[id]({ code: 3, message: 'Timeout' }); }, timeout);
-    window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'geo', id: id, highAccuracy: !!(opts && opts.enableHighAccuracy), maxAge: (opts && opts.maximumAge) || 0 }));
+    window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'geo', id: id, highAccuracy: !!(opts && opts.enableHighAccuracy), maxAge: (opts && opts.maximumAge) || 0, lang: document.documentElement.lang || '' }));
   }
   window.__afetGeo = function(id, r){ var f = pending[id]; if (f) f(r); };
   var geo = {
@@ -111,6 +112,44 @@ async function requestBackgroundLocation(): Promise<void> {
   if (bg.granted) return;
   const r = bg.canAskAgain ? await Location.requestBackgroundPermissionsAsync().catch(() => null) : null;
   if (!r?.granted && !(r?.canAskAgain ?? false)) await Linking.openSettings().catch(() => {});
+}
+
+// İlk konum isteğinde "uygulama kullanılırken" izni verildikten hemen sonra "Her zaman izin ver" adımı açıklamayla
+// bir kez önerilir; kullanıcı ayarlarda kendisi aramak zorunda kalmaz. Reddederse Ayarlar → Bildirimler'deki uyarı kalır.
+const BG_OFFERED_KEY = 'afet.bgLocationOffered';
+let bgOfferBusy = false;
+
+async function offerBackgroundLocation(lang: string): Promise<boolean> {
+  if (bgOfferBusy) return false;
+  bgOfferBusy = true;
+  try {
+    if (await AsyncStorage.getItem(BG_OFFERED_KEY)) return false;
+    const fg = await Location.getForegroundPermissionsAsync();
+    if (!fg.granted) return false;
+    const bg = await Location.getBackgroundPermissionsAsync();
+    if (bg.granted) { await AsyncStorage.setItem(BG_OFFERED_KEY, '1'); return false; }
+    const en = !lang.toLowerCase().startsWith('tr');
+    const ok = await new Promise<boolean>((resolve) => {
+      Alert.alert(
+        en ? 'Alerts while the app is closed' : 'Uygulama kapalıyken uyarı',
+        en
+          ? 'To be notified about earthquakes near where you are even when the app is closed, choose "Allow all the time" on the next screen. Your location stays on this phone.'
+          : 'Uygulama kapalıyken de bulunduğun yere yakın depremler için bildirim alabilmen için açılacak ekranda "Her zaman izin ver"i seç. Konumun bu telefonda kalır.',
+        [
+          { text: en ? 'Not now' : 'Şimdi değil', style: 'cancel', onPress: () => resolve(false) },
+          { text: en ? 'Continue' : 'Devam', onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      );
+    });
+    await AsyncStorage.setItem(BG_OFFERED_KEY, '1');
+    if (!ok) return false;
+    const r = bg.canAskAgain ? await Location.requestBackgroundPermissionsAsync().catch(() => null) : null;
+    if (!r?.granted && !(r?.canAskAgain ?? false)) await Linking.openSettings().catch(() => {});
+    return true;
+  } finally {
+    bgOfferBusy = false;
+  }
 }
 
 export default function WebApp() {
@@ -179,6 +218,7 @@ export default function WebApp() {
     if (msg.type === 'geo') {
       const r = await nativePosition(!!msg.highAccuracy, Number(msg.maxAge) || 0).catch((): GeoReply => ({ code: 2, message: 'Position unavailable' }));
       ref.current?.injectJavaScript(`window.__afetGeo && window.__afetGeo(${Number(msg.id)}, ${JSON.stringify(r)}); true;`);
+      if ('coords' in r) void offerBackgroundLocation(msg.lang ?? '').then((asked) => { if (asked) void sendStatus(); });
       return;
     }
     switch (msg.type) {
@@ -230,7 +270,7 @@ export default function WebApp() {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="#0A1324" />
+      <StatusBar barStyle="light-content" backgroundColor="#0A1729" />
       {source && <WebView
         ref={ref}
         source={source}
@@ -252,4 +292,4 @@ export default function WebApp() {
   );
 }
 
-const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: '#0A1324' }, web: { flex: 1, backgroundColor: '#0A1324' } });
+const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: '#0A1729' }, web: { flex: 1, backgroundColor: '#0A1729' } });

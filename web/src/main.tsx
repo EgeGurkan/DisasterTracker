@@ -20,9 +20,9 @@ function applyLook() {
   const sysDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
   const themeColor =
     s.theme === 'amoled' ? '#000000'
-    : s.theme === 'dark' ? '#08111F'
-    : s.theme === 'light' ? '#F4F2ED'
-    : sysDark ? '#08111F' : '#F4F2ED';
+    : s.theme === 'dark' ? '#0A1729'
+    : s.theme === 'light' ? '#EEF3F9'
+    : sysDark ? '#0A1729' : '#EEF3F9';
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', themeColor));
 }
 applyLook();
