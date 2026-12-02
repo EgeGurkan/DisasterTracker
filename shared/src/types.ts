@@ -95,6 +95,42 @@ export interface WorldPrefs {
   minMag: number;
 }
 
+/** Bildirim kapsamı: büyük depremler ve afet uyarıları yalnız seçili ülke için mi, tüm dünya için mi gelsin. */
+export interface ScopePrefs {
+  mode: 'world' | 'country';
+  /** ISO 3166-1 alpha-2 (ör. "TR"); ulusal uyarılar her zaman bu ülke için izlenir. */
+  country: string;
+  /** Ülkenin yaklaşık sınırı [minLat, maxLat, minLon, maxLon]; deprem eşleştirmesinde kullanılır. */
+  bbox: [number, number, number, number] | null;
+}
+
+/** Deprem dışı afetler (kasırga, sel, volkan, orman yangını) ve resmi/ulusal uyarılar. */
+export interface HazardPrefs {
+  /** GDACS uluslararası afet uyarıları (kasırga/tropik fırtına, sel, volkan, orman yangını). */
+  enabled: boolean;
+  /** Seçili ülkenin resmi meteoroloji/afet kurumu uyarıları (MeteoAlarm, ABD NWS). */
+  national: boolean;
+  /** En düşük uyarı seviyesi: turuncu ve üstü ya da yalnız kırmızı. */
+  minLevel: 'orange' | 'red';
+}
+
+/** Telefonda üretilen resmi uyarı kaydı (Uyarılar sayfasında "Yetkili uyarılar" altında gösterilir). */
+export interface OfficialAlert {
+  id: string;
+  kind: 'international' | 'national';
+  provider: string;
+  hazard: string;
+  level: 'orange' | 'red';
+  title: string;
+  area: string;
+  country: string | null;
+  issuedAt: number;
+  expiresAt: number | null;
+  url: string | null;
+  lat: number | null;
+  lon: number | null;
+}
+
 export interface EewPrefs {
   enabled: boolean;
   /** Ek km sınırı (isteğe bağlı) */
@@ -118,6 +154,8 @@ export interface DevicePrefs {
   active: ActiveLocationPrefs;
   saved: SavedLocation[];
   world: WorldPrefs;
+  scope: ScopePrefs;
+  hazards: HazardPrefs;
   eew: EewPrefs;
   channels: Record<ChannelKey, boolean>;
   sound: boolean;

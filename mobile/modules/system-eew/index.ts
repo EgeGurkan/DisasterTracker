@@ -15,6 +15,8 @@ interface SystemEewNative {
   getWatchInfo(): { lastOkAt: number; lastNotifiedAt: number };
   ensureWatchRunning(): void;
   readWebHtml(): Promise<string>;
+  checkHazards(force: boolean): Promise<number>;
+  getOfficialAlerts(): string;
   addListener(name: 'onSystemAlert', cb: (e: { json: string }) => void): Sub;
 }
 
@@ -35,6 +37,17 @@ export const getAlwaysOn = (): boolean => N?.getAlwaysOn() ?? false;
 export const getWatchInfo = () => N?.getWatchInfo() ?? null;
 export const ensureWatchRunning = (): void => N?.ensureWatchRunning();
 export const readWebHtml = async (): Promise<string | null> => { try { return (await N?.readWebHtml()) ?? null; } catch { return null; } };
+
+/** Afet (GDACS) ve ulusal resmi uyarıları tarar (süre dolduysa ya da force). Gösterilen bildirim sayısı. */
+export const checkHazards = async (force = false): Promise<number> => { try { return (await N?.checkHazards(force)) ?? 0; } catch { return 0; } };
+
+export interface OfficialAlert {
+  id: string; kind: 'international' | 'national'; provider: string; hazard: string; level: 'orange' | 'red';
+  title: string; area: string; country: string | null; issuedAt: number; expiresAt: number | null; url: string | null; lat: number | null; lon: number | null;
+}
+export function getOfficialAlerts(): OfficialAlert[] {
+  try { return JSON.parse(N?.getOfficialAlerts() ?? '[]') as OfficialAlert[]; } catch { return []; }
+}
 
 export function getLastAlert(): SystemAlert | null {
   const raw = N?.getLastAlert();

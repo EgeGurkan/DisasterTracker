@@ -136,5 +136,10 @@ internal object Store {
   const val KEY_WATCH_SENT = "watchSent"
   const val KEY_WATCH_LAST_OK = "watchLastOk"
   const val KEY_WATCH_LAST_NOTIFIED = "watchLastNotified"
+  const val KEY_HAZ_CACHE = "hazCache"
+  const val KEY_HAZ_SENT = "hazSent"
+  const val KEY_OFFICIAL = "officialAlerts"
+  /** Sürekli izleme varsayılan olarak açık (kalıcı bildirim + 30 sn tarama). */
+  const val ALWAYS_ON_DEFAULT = true
   fun prefs(ctx: Context) = ctx.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 }

@@ -123,6 +123,8 @@ async function doCheck(): Promise<number> {
   if (!stored || !stored.enabled) return 0;
   // Sürekli izleme açıksa taramayı yerel hizmet yapar; burada tekrar bildirim üretilmez.
   if (SystemEew.getAlwaysOn()) return 0;
+  // Kasırga/sel/volkan/orman yangını (GDACS) ve ulusal resmi uyarılar yerel modülde taranır (kendi aralığıyla).
+  const hazardShown = await SystemEew.checkHazards(false);
   const now = Date.now();
   await saveStatus({ lastRunAt: new Date(now).toISOString() });
 
@@ -163,5 +165,5 @@ async function doCheck(): Promise<number> {
   }
   await AsyncStorage.setItem(SENT_KEY, JSON.stringify(sent.slice(-200)));
   await saveStatus({ lastOkAt: new Date().toISOString(), lastError: errors.length ? errors.join(' · ') : null, ...(shown ? { lastNotified: new Date().toISOString() } : {}) });
-  return shown;
+  return shown + hazardShown;
 }

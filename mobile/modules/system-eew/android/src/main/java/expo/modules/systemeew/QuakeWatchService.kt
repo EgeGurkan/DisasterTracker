@@ -48,6 +48,9 @@ class QuakeWatchService : Service() {
   private val tick = object : Runnable {
     override fun run() {
       try { check(this@QuakeWatchService) } catch (_: Throwable) { }
+      try { HazardWatch.check(this@QuakeWatchService) } catch (_: Throwable) { }
+      // Kalıcı bildirimi güncelle (Android 14+ kullanıcı kaydırıp kapatırsa bir sonraki taramada geri gelir).
+      try { NotificationManagerCompat.from(this@QuakeWatchService).notify(STATUS_ID, statusNotification(this@QuakeWatchService)) } catch (_: SecurityException) { }
       handler.postDelayed(this, INTERVAL_MS)
     }
   }
@@ -61,7 +64,7 @@ class QuakeWatchService : Service() {
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    if (!Store.prefs(this).getBoolean(Store.KEY_ALWAYS_ON, false)) { stopSelf(); return START_NOT_STICKY }
+    if (!Store.prefs(this).getBoolean(Store.KEY_ALWAYS_ON, Store.ALWAYS_ON_DEFAULT)) { stopSelf(); return START_NOT_STICKY }
     startInForeground()
     if (wakeLock == null) {
       // Doze sırasında da zamanlayıcının işlemesi için CPU uyanık tutulur.
@@ -82,23 +85,7 @@ class QuakeWatchService : Service() {
   }
 
   private fun startInForeground() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      val nm = getSystemService(NotificationManager::class.java)
-      if (nm.getNotificationChannel(STATUS_CHANNEL) == null) {
-        val ch = NotificationChannel(STATUS_CHANNEL, "Deprem izleme durumu", NotificationManager.IMPORTANCE_MIN)
-        ch.description = "Sürekli izleme açıkken görünen kalıcı bildirim"
-        ch.setShowBadge(false)
-        nm.createNotificationChannel(ch)
-      }
-    }
-    val n = NotificationCompat.Builder(this, STATUS_CHANNEL)
-      .setSmallIcon(iconId(this))
-      .setContentTitle("Deprem izleme açık")
-      .setContentText("30 saniyede bir AFAD, EMSC ve USGS kontrol ediliyor")
-      .setOngoing(true)
-      .setPriority(NotificationCompat.PRIORITY_MIN)
-      .setContentIntent(launchIntent(this))
-      .build()
+    val n = statusNotification(this)
     if (Build.VERSION.SDK_INT >= 34) {
       startForeground(STATUS_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     } else {
@@ -108,11 +95,52 @@ class QuakeWatchService : Service() {
 
   companion object {
     const val INTERVAL_MS = 30_000L
-    const val STATUS_CHANNEL = "deprem-izleme"
+    /** v2: önceki kanal IMPORTANCE_MIN idi (bildirim panelinde gizli/küçültülmüş görünüyordu). Kanal önemi sonradan değiştirilemediği için yeni kimlik. */
+    const val STATUS_CHANNEL = "deprem-izleme-v2"
+    private const val OLD_STATUS_CHANNEL = "deprem-izleme"
     const val QUAKE_CHANNEL = "deprem"
     const val STATUS_ID = 7100
     private const val MAX_AGE_MS = 30 * 60_000L
     private const val ACTIVE_MAX_AGE_MS = 6 * 3600_000L
+
+    fun statusNotification(ctx: Context): Notification {
+      val store = Store.prefs(ctx)
+      val en = try { JSONObject(store.getString(Store.KEY_WATCH_CFG, "{}")!!).optString("lang") == "en" } catch (_: Exception) { false }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(OLD_STATUS_CHANNEL) != null) nm.deleteNotificationChannel(OLD_STATUS_CHANNEL)
+        if (nm.getNotificationChannel(STATUS_CHANNEL) == null) {
+          val ch = NotificationChannel(STATUS_CHANNEL, if (en) "Monitoring status" else "İzleme durumu", NotificationManager.IMPORTANCE_LOW)
+          ch.description = "Sürekli izleme açıkken görünen kalıcı bildirim"
+          ch.setShowBadge(false)
+          ch.setSound(null, null)
+          ch.enableVibration(false)
+          nm.createNotificationChannel(ch)
+        }
+      }
+      val lastOk = store.getLong(Store.KEY_WATCH_LAST_OK, 0L)
+      val hm = if (lastOk > 0) SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = TimeZone.getDefault() }.format(Date(lastOk)) else null
+      val active = try { JSONArray(store.getString(Store.KEY_OFFICIAL, "[]")).length() } catch (_: Exception) { 0 }
+      val title = if (en) "Earthquake & disaster monitoring on" else "Deprem ve afet izleme açık"
+      val text = listOfNotNull(
+        hm?.let { if (en) "Last check $it" else "Son kontrol $it" } ?: (if (en) "Starting…" else "Başlatılıyor…"),
+        if (active > 0) (if (en) "$active active official alert(s)" else "$active etkin resmi uyarı") else null,
+        "AFAD · EMSC · USGS · GDACS",
+      ).joinToString(" · ")
+      return NotificationCompat.Builder(ctx, STATUS_CHANNEL)
+        .setSmallIcon(iconId(ctx))
+        .setContentTitle(title)
+        .setContentText(text)
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setSilent(true)
+        .setShowWhen(false)
+        .setCategory(NotificationCompat.CATEGORY_SERVICE)
+        .setPriority(NotificationCompat.PRIORITY_LOW)
+        .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        .setContentIntent(launchIntent(ctx))
+        .build()
+    }
 
     fun start(ctx: Context) {
       ContextCompat.startForegroundService(ctx, Intent(ctx, QuakeWatchService::class.java))
@@ -258,9 +286,18 @@ class QuakeWatchService : Service() {
         }
       }
       p.optJSONObject("world")?.let { w ->
-        if (w.optBoolean("enabled") && magOk(q.mag, w.optDouble("minMag", 6.5))) hits.add(Hit("world", "", 0.0))
+        if (w.optBoolean("enabled") && magOk(q.mag, w.optDouble("minMag", 6.5)) && inScope(p, q.lat, q.lon)) hits.add(Hit("world", "", 0.0))
       }
       return hits
+    }
+
+    /** Bildirim kapsamı "seçili ülke" ise büyük depremler yalnız ülke sınırı içindeyse bildirilir. */
+    private fun inScope(p: JSONObject, lat: Double, lon: Double): Boolean {
+      val sc = p.optJSONObject("scope") ?: return true
+      if (sc.optString("mode") != "country") return true
+      val bb = sc.optJSONArray("bbox") ?: return true
+      if (bb.length() != 4) return true
+      return lat >= bb.optDouble(0) && lat <= bb.optDouble(1) && lon >= bb.optDouble(2) && lon <= bb.optDouble(3)
     }
 
     private fun inQuiet(p: JSONObject, now: Long): Boolean {
@@ -354,7 +391,7 @@ class QuakeWatchService : Service() {
 class QuakeWatchBootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-    if (Store.prefs(context).getBoolean(Store.KEY_ALWAYS_ON, false)) {
+    if (Store.prefs(context).getBoolean(Store.KEY_ALWAYS_ON, Store.ALWAYS_ON_DEFAULT)) {
       try { QuakeWatchService.start(context) } catch (_: Exception) { }
     }
   }

@@ -3,6 +3,7 @@
 // servislerini çeker; hızlı yanıt veren kaynakları anında birleştirip gösterir, geciken kaynak
 // tamamlandığında listeyi arka planda günceller.
 
+import { titleCasePlaceTr } from '../../shared/src/turkish.ts';
 import type { EventSummary, SourceId, SourceRecord } from '../../shared/src/types.ts';
 import { pickMergeTarget, summarize, MERGE_TOLERANCE } from '../../shared/src/merge.ts';
 import { haversineKm, inTurkeyRegion } from '../../shared/src/geo.ts';
@@ -67,7 +68,7 @@ async function getText(url: string, source: string): Promise<string | null> {
 
 const isoNoMs = (ms: number) => new Date(ms).toISOString().slice(0, 19);
 const latestOf = (recs: SourceRecord[]) => recs.reduce<string | null>((m, r) => (!m || r.originTime > m ? r.originTime : m), null);
-const titleCaseTr = (s: string) => s.toLocaleLowerCase('tr').replace(/(^|[\s\-/(])\p{L}/gu, (m) => m.toLocaleUpperCase('tr'));
+const titleCaseTr = titleCasePlaceTr;
 
 // ---------- AFAD & Kandilli (CORS JSON mirror: api.orhanaydogdu.com.tr) ----------
 interface OrhanItem {

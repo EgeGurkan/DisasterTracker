@@ -28,6 +28,7 @@ type FromWeb =
   | { type: 'requestPermission' }
   | { type: 'test' }
   | { type: 'checkNow' }
+  | { type: 'checkHazards' }
   | { type: 'eewOpenAccess' }
   | { type: 'eewSetForward'; on: boolean }
   | { type: 'eewTest' }
@@ -108,6 +109,7 @@ export default function WebApp() {
       eewForward: SystemEew.getForward(),
       lastSystemAlert: SystemEew.getLastAlert(),
       alwaysOn: SystemEew.getAlwaysOn(),
+      officialAlerts: SystemEew.getOfficialAlerts(),
       watch: await loadStatus(),
     };
     // Sürekli izleme açıkken son kontrol zamanını yerel hizmetten al.
@@ -122,7 +124,13 @@ export default function WebApp() {
   useEffect(() => {
     void ensureChannels().catch(() => {});
     void registerQuakeTask();
-    SystemEew.ensureWatchRunning();
+    // Android 13+: izin yoksa kalıcı izleme bildirimi ve uyarılar görünmez; ilk açılışta izin istenir.
+    void (async () => {
+      const perm = await Notifications.getPermissionsAsync().catch(() => null);
+      if (perm && !perm.granted && perm.canAskAgain) await Notifications.requestPermissionsAsync().catch(() => null);
+      SystemEew.ensureWatchRunning();
+      void sendStatus();
+    })();
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       if (canGoBack.current) { ref.current?.goBack(); return true; }
       return false;
@@ -153,6 +161,8 @@ export default function WebApp() {
     switch (msg.type) {
       case 'prefs':
         await savePrefs(msg.data);
+        // Kapsam/ülke değiştiyse resmi uyarı listesi yeniden hesaplanır (gerekirse yeniden çekilir).
+        void SystemEew.checkHazards(false).finally(() => { void sendStatus(); });
         break;
       case 'getPrefs': {
         const p = await loadPrefs();
@@ -170,6 +180,10 @@ export default function WebApp() {
         break;
       case 'checkNow':
         await runQuakeCheck().catch(() => {});
+        await SystemEew.checkHazards(true);
+        break;
+      case 'checkHazards':
+        await SystemEew.checkHazards(true);
         break;
       case 'eewOpenAccess':
         SystemEew.openAccessSettings();

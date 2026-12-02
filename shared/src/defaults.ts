@@ -93,6 +93,8 @@ export function defaultPrefs(): DevicePrefs {
     active: { enabled: true, radiusKm: 100, minMag: 3.5, permission: 'unknown', lat: null, lon: null, measuredAt: null, accuracyM: null },
     saved: [],
     world: { enabled: true, minMag: 6.5 },
+    scope: { mode: 'world', country: 'TR', bbox: [35.0, 43.0, 25.0, 45.5] },
+    hazards: { enabled: true, national: true, minLevel: 'orange' },
     eew: { enabled: true, maxKm: null, remoteSound: false },
     channels: {
       depremYakin: true, depremDunya: true, uyarilar: true, harita: false, raporlar: false,
@@ -141,6 +143,21 @@ export function sanitizePrefs(input: unknown): DevicePrefs {
   for (const k of Object.keys(ch) as (keyof typeof ch)[]) {
     if (typeof o.channels?.[k] === 'boolean') ch[k] = o.channels[k];
   }
+  const sc = (o.scope ?? {}) as Partial<DevicePrefs['scope']>;
+  const bb = Array.isArray(sc.bbox) && sc.bbox.length === 4 && sc.bbox.every((x) => typeof x === 'number' && Number.isFinite(x))
+    ? (sc.bbox as [number, number, number, number]) : null;
+  const country = typeof sc.country === 'string' && /^[A-Z]{2}$/.test(sc.country) ? sc.country : d.scope.country;
+  const scope: DevicePrefs['scope'] = {
+    mode: sc.mode === 'country' ? 'country' : 'world',
+    country,
+    bbox: bb ?? (country === d.scope.country ? d.scope.bbox : null),
+  };
+  const hz = (o.hazards ?? {}) as Partial<DevicePrefs['hazards']>;
+  const hazards: DevicePrefs['hazards'] = {
+    enabled: hz.enabled ?? d.hazards.enabled,
+    national: hz.national ?? d.hazards.national,
+    minLevel: hz.minLevel === 'red' ? 'red' : 'orange',
+  };
   const qh = (o.quietHours ?? {}) as Partial<DevicePrefs['quietHours']>;
   const hm = (v: unknown, def: string) => (typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) ? v : def);
   return {
@@ -148,6 +165,8 @@ export function sanitizePrefs(input: unknown): DevicePrefs {
     active,
     saved,
     world: { enabled: w.enabled ?? d.world.enabled, minMag: num(w.minMag, d.world.minMag, 0, 10) },
+    scope,
+    hazards,
     eew: { enabled: e.enabled ?? d.eew.enabled, maxKm: e.maxKm == null ? null : num(e.maxKm, 100, 1, 2000), remoteSound: !!e.remoteSound },
     channels: ch,
     sound: o.sound ?? d.sound,

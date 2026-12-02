@@ -23,6 +23,14 @@ function within(distanceKm: number, radiusKm: number): boolean {
   return comparableKm(distanceKm) <= radiusKm;
 }
 
+/** Bildirim kapsamı "seçili ülke" ise yalnız o ülkenin sınırı içindeki büyük depremler bildirilir. */
+export function inScope(prefs: DevicePrefs, lat: number, lon: number): boolean {
+  const sc = prefs.scope;
+  if (!sc || sc.mode !== 'country' || !sc.bbox) return true;
+  const [minLat, maxLat, minLon, maxLon] = sc.bbox;
+  return lat >= minLat && lat <= maxLat && lon >= minLon && lon <= maxLon;
+}
+
 function magOk(m: number | null, min: number): boolean {
   // Büyüklüğü eksik kayıt hiçbir eşiği karşılamış sayılmaz.
   return m != null && Number.isFinite(m) && Math.round(m * 10) / 10 >= min;
@@ -53,7 +61,7 @@ export function matchCatalogEvent(ev: EventSummary, prefs: DevicePrefs, nowMs: n
     }
   }
 
-  if (prefs.world.enabled && magOk(ev.magnitude, prefs.world.minMag)) {
+  if (prefs.world.enabled && magOk(ev.magnitude, prefs.world.minMag) && inScope(prefs, ev.lat, ev.lon)) {
     reasons.push({ kind: 'world', minMag: prefs.world.minMag });
   }
 

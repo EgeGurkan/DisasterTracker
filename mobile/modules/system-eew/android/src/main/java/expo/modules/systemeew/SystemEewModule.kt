@@ -56,7 +56,7 @@ class SystemEewModule : Module() {
       if (on) QuakeWatchService.start(ctx) else QuakeWatchService.stop(ctx)
     }
 
-    Function("getAlwaysOn") { Store.prefs(ctx).getBoolean(Store.KEY_ALWAYS_ON, false) }
+    Function("getAlwaysOn") { Store.prefs(ctx).getBoolean(Store.KEY_ALWAYS_ON, Store.ALWAYS_ON_DEFAULT) }
 
     Function("getWatchInfo") {
       val p = Store.prefs(ctx)
@@ -64,10 +64,17 @@ class SystemEewModule : Module() {
     }
 
     Function("ensureWatchRunning") {
-      if (Store.prefs(ctx).getBoolean(Store.KEY_ALWAYS_ON, false)) {
+      if (Store.prefs(ctx).getBoolean(Store.KEY_ALWAYS_ON, Store.ALWAYS_ON_DEFAULT)) {
         try { QuakeWatchService.start(ctx) } catch (_: Exception) { }
       }
     }
+
+    // Afet (GDACS) ve ulusal resmi uyarılar: arka plan iş parçacığında tarar, gösterilen bildirim sayısını döner.
+    AsyncFunction("checkHazards") { force: Boolean ->
+      HazardWatch.check(ctx, force)
+    }
+
+    Function("getOfficialAlerts") { Store.prefs(ctx).getString(Store.KEY_OFFICIAL, "[]") }
 
     // Gömülü web arayüzünü (assets/web/index.html) okur; WebView onu https kökenle açar.
     AsyncFunction("readWebHtml") {

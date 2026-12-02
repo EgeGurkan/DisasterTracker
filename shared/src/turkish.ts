@@ -88,3 +88,42 @@ export function magClass(m: number | null, lang: Lang = 'tr'): { key: 'unknown' 
   if (m < 6) return { key: 'strong', label: lang === 'en' ? 'Strong' : 'Güçlü' };
   return { key: 'major', label: lang === 'en' ? 'Major' : 'Büyük' };
 }
+
+// ---------- Kandilli (KOERI) yer adları ----------
+// KOERI yer adlarını Türkçe harf olmadan BÜYÜK HARFLE yazar ("BAGDAMLARI-MILAS (MUGLA)"). Bu metindeki "I" hem ı hem i
+// olabilir; Türkçe küçültme her I'yı ı yaptığından "Mılas", "Balıkesır" gibi hatalar çıkıyordu. ASCII metinde I → i
+// alınır, bilinen il ve ilçe adları doğru Türkçe yazımıyla değiştirilir.
+const KNOWN_PLACES = [
+  'Adana', 'Adıyaman', 'Afyonkarahisar', 'Ağrı', 'Aksaray', 'Amasya', 'Ankara', 'Antalya', 'Ardahan', 'Artvin', 'Aydın', 'Balıkesir',
+  'Bartın', 'Batman', 'Bayburt', 'Bilecik', 'Bingöl', 'Bitlis', 'Bolu', 'Burdur', 'Bursa', 'Çanakkale', 'Çankırı', 'Çorum', 'Denizli',
+  'Diyarbakır', 'Düzce', 'Edirne', 'Elazığ', 'Erzincan', 'Erzurum', 'Eskişehir', 'Gaziantep', 'Giresun', 'Gümüşhane', 'Hakkari', 'Hatay',
+  'Iğdır', 'Isparta', 'İstanbul', 'İzmir', 'Kahramanmaraş', 'Karabük', 'Karaman', 'Kars', 'Kastamonu', 'Kayseri', 'Kilis', 'Kırıkkale',
+  'Kırklareli', 'Kırşehir', 'Kocaeli', 'Konya', 'Kütahya', 'Malatya', 'Manisa', 'Mardin', 'Mersin', 'Muğla', 'Muş', 'Nevşehir', 'Niğde',
+  'Ordu', 'Osmaniye', 'Rize', 'Sakarya', 'Samsun', 'Siirt', 'Sinop', 'Sivas', 'Şanlıurfa', 'Şırnak', 'Tekirdağ', 'Tokat', 'Trabzon',
+  'Tunceli', 'Uşak', 'Van', 'Yalova', 'Yozgat', 'Zonguldak',
+  // Sık deprem kaydı olan ilçeler ve bölge adları
+  'Milas', 'Yatağan', 'Datça', 'Marmaris', 'Köyceğiz', 'Fethiye', 'Bodrum', 'Kaş', 'Sındırgı', 'Simav', 'Akhisar', 'Kırkağaç', 'Soma',
+  'Gölcük', 'Gölyaka', 'Bayramiç', 'Ayvacık', 'Ezine', 'Gökçeada', 'Ödemiş', 'Bergama', 'Dikili', 'Karaburun', 'Seferihisar', 'Çeşme',
+  'Kuşadası', 'Söke', 'Didim', 'Elbistan', 'Pazarcık', 'Nurdağı', 'İslahiye', 'Göksun', 'Doğanşehir', 'Yeşilyurt', 'Pütürge', 'Sivrice',
+  'Kovancılar', 'Palu', 'Karlıova', 'Kiğı', 'Yedisu', 'Tutak', 'Erciş', 'Muradiye', 'Çaldıran', 'Özalp', 'Gürpınar', 'Akyazı', 'Hendek',
+  'Gemlik', 'Mudanya', 'İznik', 'Orhangazi', 'Yenişehir', 'Bandırma', 'Gönen', 'Manyas', 'Erdek', 'Sındırgı', 'Bigadiç', 'Dursunbey',
+  'Gediz', 'Emet', 'Tavşanlı', 'Kula', 'Salihli', 'Alaşehir', 'Sarıgöl', 'Buldan', 'Acıpayam', 'Çivril', 'Honaz', 'Sarayköy', 'Kale',
+  'Gökova', 'Saros', 'Açıkları', 'Kıyıları', 'Adası', 'Körfezi', 'Kıbrıs', 'Girit', 'Ege', 'Akdeniz', 'Karadeniz', 'Marmara',
+];
+const foldTr = (s: string) => s.toLocaleLowerCase('tr')
+  .replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c')
+  .replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u');
+const KNOWN_BY_FOLD = new Map(KNOWN_PLACES.map((n) => [foldTr(n), n]));
+
+/** KOERI'nin büyük harfli yer adını okunur hale getirir: "BAGDAMLARI-MILAS (MUGLA)" → "Bagdamlari-Milas (Muğla)". */
+export function titleCasePlaceTr(raw: string): string {
+  const hasTrLetters = /[İŞĞÜÖÇışğüöç]/.test(raw);
+  const lower = hasTrLetters ? raw.toLocaleLowerCase('tr') : raw.toLocaleLowerCase('en');
+  return lower.replace(/\p{L}+/gu, (w, offset: number) => {
+    const known = KNOWN_BY_FOLD.get(foldTr(w));
+    if (known) return known;
+    const prev = offset > 0 ? lower[offset - 1]! : '';
+    if (offset === 0 || /[\s\-/(.,]/.test(prev)) return w.charAt(0).toLocaleUpperCase('tr') + w.slice(1);
+    return w;
+  });
+}

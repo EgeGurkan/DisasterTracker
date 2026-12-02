@@ -13,6 +13,7 @@ import { Ext, fmtMs, Notice, Switch, toast, ToggleRow } from '../ui.tsx';
 import type { DeliveryInfo } from './events.tsx';
 import { serverOnlyText, STANDALONE } from '../standalone.ts';
 import { NATIVE, nativeNotifyEnabled, nativeStatus, onNativeStatus, postNative, setNativeNotifyEnabled, type NativeStatus } from '../native.ts';
+import { COUNTRIES, countryLabel, getCountry } from '../countries.ts';
 import { detectDeviceLang, fmtDateTime, fmtDec, fmtRel, fmtTime, lang, tx } from '../i18n.ts';
 
 export function SettingsPage({ r }: { r: Route }) {
@@ -173,7 +174,7 @@ function NotificationsNative() {
           <ToggleRow title={tx('Sürekli izleme (30 saniyede bir)', 'Always-on monitoring (every 30 seconds)')} checked={st.alwaysOn}
             onChange={(v) => postNative({ type: 'setAlwaysOn', on: v })}
             desc={st.alwaysOn
-              ? tx('Açık: uygulama kapalıyken de 30 saniyede bir kontrol edilir. Bildirim çubuğunda kalıcı “Deprem izleme açık” bildirimi görünür; biraz daha fazla pil ve veri kullanır.', 'On: checks every 30 seconds even when the app is closed. A permanent “Earthquake monitoring on” notification stays in the status bar; uses a bit more battery and data.')
+              ? tx('Açık (önerilen): uygulama kapalıyken de 30 saniyede bir kontrol edilir. Bildirim çubuğunda kalıcı “Deprem ve afet izleme açık” bildirimi görünür; biraz daha fazla pil ve veri kullanır.', 'On (recommended): checks every 30 seconds even when the app is closed. A permanent “Earthquake & disaster monitoring on” notification stays in the status bar; uses a bit more battery and data.')
               : tx('Kapalı: uygulama açıkken dakikada bir, kapalıyken yaklaşık 15 dakikada bir kontrol edilir.', 'Off: checks every minute while the app is open, about every 15 minutes while closed.')} />
         )}
         {st && !granted && (
@@ -188,15 +189,21 @@ function NotificationsNative() {
         {st?.watch.lastOkAt && <p class="small muted" style="margin:10px 0 0">{tx('Son kontrol', 'Last check')}: {fmtRel(st.watch.lastOkAt)}{st.watch.lastNotified ? ` · ${tx('son bildirim', 'last alert')} ${fmtRel(st.watch.lastNotified)}` : ''}</p>}
       </div>
 
+      <ScopeCard />
+
       <div class="section-title">{tx('Büyük depremler (konumdan bağımsız)', 'Major earthquakes (any location)')}</div>
       <div class="card">
         <ToggleRow title={tx('Bu büyüklüğün üstündeki her deprem için bildir', 'Notify for every earthquake above this magnitude')} checked={w.enabled}
           onChange={(v) => updatePrefs((p) => ({ ...p, world: { ...p.world, enabled: v } }))}
-          desc={tx('Nerede olursa olsun; konum izni gerekmez.', 'Anywhere; no location permission needed.')} />
+          desc={s.prefs.scope.mode === 'country'
+            ? tx(`Yalnız ${countryLabel(s.prefs.scope.country, 'tr')} sınırları içinde; konum izni gerekmez.`, `Only within ${countryLabel(s.prefs.scope.country, 'en')}; no location permission needed.`)
+            : tx('Dünyanın her yerinde; konum izni gerekmez.', 'Anywhere in the world; no location permission needed.')} />
         {w.enabled && (
           <div class="chips" style="margin-top:8px">{BIG_QUAKE_STEPS.map((m) => <button key={m} class="chip" aria-pressed={w.minMag === m} onClick={() => updatePrefs((p) => ({ ...p, world: { ...p.world, minMag: m } }))}>M {fmtDec(m)}+</button>)}</div>
         )}
       </div>
+
+      <HazardsCard st={st} />
 
       <div class="section-title">{tx('Konumların', 'Your locations')}</div>
       <div class="card">
@@ -217,6 +224,85 @@ function NotificationsNative() {
           'Android only issues alerts for the area the phone is in. For saved places, the earthquake notifications above (after the quake is recorded) apply.')}</Notice>
       </div>
     </div>
+  );
+}
+
+/** Resmi (ulusal) uyarı akışı olan ülkeler: MeteoAlarm üyeleri ve ABD NWS. */
+const NATIONAL_FEEDS: Record<string, string> = {
+  GR: 'MeteoAlarm (EMY)', IT: 'MeteoAlarm', ES: 'MeteoAlarm (AEMET)', PT: 'MeteoAlarm (IPMA)', FR: 'MeteoAlarm (Météo-France)',
+  DE: 'MeteoAlarm (DWD)', GB: 'MeteoAlarm (Met Office)', IS: 'MeteoAlarm (IMO)', CY: 'MeteoAlarm', US: 'NWS (weather.gov)',
+};
+
+/** Bildirim kapsamı: seçili ülke ya da tüm dünya. Büyük depremlere ve afet uyarılarına uygulanır. */
+function ScopeCard() {
+  const s = useAppState();
+  const sc = s.prefs.scope;
+  const setScope = (patch: Partial<typeof sc>) => updatePrefs((p) => {
+    const next = { ...p.scope, ...patch };
+    if (patch.country) next.bbox = getCountry(patch.country).bbox;
+    return { ...p, scope: next };
+  });
+  return (
+    <>
+      <div class="section-title">{tx('Bildirim kapsamı', 'Notification scope')}</div>
+      <div class="card">
+        <p class="small muted" style="margin-top:0">{tx(
+          'Büyük depremler ve afet uyarıları (kasırga, sel, volkan, orman yangını) için geçerlidir. Konumlarına yakın depremler bundan etkilenmez.',
+          'Applies to major earthquakes and disaster alerts (hurricanes, floods, volcanoes, wildfires). Quakes near your locations are not affected.')}</p>
+        <div class="chips" role="group" aria-label={tx('Bildirim kapsamı', 'Notification scope')}>
+          <button type="button" class="chip" aria-pressed={sc.mode === 'country'} onClick={() => setScope({ mode: 'country' })}><Icon name="pin" /> {tx('Seçili ülke', 'Selected country')}</button>
+          <button type="button" class="chip" aria-pressed={sc.mode === 'world'} onClick={() => setScope({ mode: 'world' })}><Icon name="globe" /> {tx('Tüm dünya', 'Whole world')}</button>
+        </div>
+        <div class="field" style="margin:12px 0 0">
+          <label for="scope-country">{tx('Ülke', 'Country')}</label>
+          <select id="scope-country" class="input" value={sc.country} onChange={(e) => setScope({ country: (e.target as HTMLSelectElement).value })}>
+            {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{s.lang === 'en' ? c.en : c.tr}</option>)}
+          </select>
+        </div>
+        <p class="small muted" style="margin:8px 0 0">{sc.mode === 'country'
+          ? tx(`Yalnız ${countryLabel(sc.country, 'tr')} için bildirim gelir.`, `Only alerts for ${countryLabel(sc.country, 'en')}.`)
+          : tx(`Dünyanın her yerinden bildirim gelir; ${countryLabel(sc.country, 'tr')} için ulusal uyarılar da izlenir.`, `Alerts from anywhere in the world; national warnings for ${countryLabel(sc.country, 'en')} are also monitored.`)}</p>
+      </div>
+    </>
+  );
+}
+
+/** Deprem dışı afetler ve ulusal resmi uyarılar (telefonda üretilir). */
+function HazardsCard({ st }: { st: NativeStatus | null }) {
+  const s = useAppState();
+  const hz = s.prefs.hazards;
+  const sc = s.prefs.scope;
+  const set = (patch: Partial<typeof hz>) => updatePrefs((p) => ({ ...p, hazards: { ...p.hazards, ...patch } }));
+  const feed = NATIONAL_FEEDS[sc.country];
+  const n = st?.officialAlerts?.length ?? 0;
+  return (
+    <>
+      <div class="section-title">{tx('Afetler ve resmi uyarılar', 'Disasters & official warnings')}</div>
+      <div class="card">
+        <ToggleRow title={tx('Kasırga, sel, volkan, orman yangını', 'Hurricanes, floods, volcanoes, wildfires')} checked={hz.enabled}
+          onChange={(v) => set({ enabled: v })}
+          desc={tx(`GDACS (BM/AB küresel afet uyarı sistemi) turuncu ve kırmızı uyarıları · ${sc.mode === 'country' ? countryLabel(sc.country, 'tr') : 'tüm dünya'}.`,
+            `GDACS (UN/EU global disaster alert system) orange and red alerts · ${sc.mode === 'country' ? countryLabel(sc.country, 'en') : 'whole world'}.`)}
+          example={tx('Kırmızı uyarı · Tropik fırtına / kasırga — Tropical Cyclone MURASU-26 · Kaynak: GDACS', 'Red alert · Tropical cyclone / hurricane — Tropical Cyclone MURASU-26 · Source: GDACS')} />
+        <ToggleRow title={tx('Ulusal resmi uyarılar', 'National official warnings')} checked={hz.national}
+          onChange={(v) => set({ national: v })}
+          desc={feed
+            ? tx(`${countryLabel(sc.country, 'tr')} meteoroloji/afet kurumunun uyarıları: ${feed}.`, `Warnings from the ${countryLabel(sc.country, 'en')} weather/disaster agency: ${feed}.`)
+            : tx(`${countryLabel(sc.country, 'tr')} için herkese açık resmi uyarı akışı bulunamadı; bu ülke için yalnız GDACS uyarıları gelir.`, `No public official warning feed is available for ${countryLabel(sc.country, 'en')}; only GDACS alerts arrive for this country.`)}
+          example={tx('Turuncu uyarı · Fırtına (rüzgâr) · Yunanistan — Orange Wind for Attica · Kaynak: EMY (resmi)', 'Orange alert · Wind · Greece — Orange Wind for Attica · Source: HNMS (official)')} />
+        <div class="field" style="margin:10px 0 0">
+          <span class="label">{tx('En düşük seviye', 'Minimum level')}</span>
+          <div class="chips">
+            <button type="button" class="chip" aria-pressed={hz.minLevel === 'orange'} onClick={() => set({ minLevel: 'orange' })}>{tx('Turuncu ve kırmızı', 'Orange and red')}</button>
+            <button type="button" class="chip" aria-pressed={hz.minLevel === 'red'} onClick={() => set({ minLevel: 'red' })}>{tx('Yalnız kırmızı', 'Red only')}</button>
+          </div>
+        </div>
+        <p class="small muted" style="margin:10px 0 0">
+          {tx('Etkin resmi uyarı', 'Active official alerts')}: {n} · <a href="#/uyarilar">{tx('Uyarılar sayfasında gör', 'See on Alerts page')}</a>
+        </p>
+        <button class="btn block" style="margin-top:10px" onClick={() => { postNative({ type: 'checkHazards' }); toast(tx('Uyarılar kontrol ediliyor…', 'Checking alerts…')); }}>{tx('Şimdi kontrol et', 'Check now')}</button>
+      </div>
+    </>
   );
 }
 

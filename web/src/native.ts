@@ -3,7 +3,7 @@
 
 import { getState, setState, subscribe } from './state.ts';
 import { sanitizePrefs } from '../../shared/src/defaults.ts';
-import type { DevicePrefs, Lang } from '../../shared/src/types.ts';
+import type { DevicePrefs, Lang, OfficialAlert } from '../../shared/src/types.ts';
 
 const STATE_KEY = 'afet:v1';
 
@@ -21,6 +21,8 @@ export interface NativeStatus {
   lastSystemAlert: SystemAlert | null;
   /** Sürekli izleme (30 sn). Kapalıyken açıkken 1 dk, kapalıyken ~15 dk. */
   alwaysOn: boolean;
+  /** Telefonda izlenen etkin resmi uyarılar (GDACS + ulusal kurumlar). */
+  officialAlerts?: OfficialAlert[];
   watch: { lastRunAt: string | null; lastOkAt: string | null; lastError: string | null; lastNotified: string | null };
 }
 

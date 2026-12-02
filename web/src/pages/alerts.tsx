@@ -1,7 +1,10 @@
 import { Icon } from '../icons.tsx';
 import { eewNotAvailableText, reasonLabel } from '../../../shared/src/match.ts';
 import { serverOnlyText, STANDALONE } from '../standalone.ts';
-import { NATIVE, nativeStatus } from '../native.ts';
+import { useEffect, useState } from 'preact/hooks';
+import { NATIVE, nativeStatus, onNativeStatus, postNative } from '../native.ts';
+import { countryLabel } from '../countries.ts';
+import type { OfficialAlert } from '../../../shared/src/types.ts';
 import type { Route } from '../router.ts';
 import { useAppState } from '../state.ts';
 import { Notice, useFetch } from '../ui.tsx';
@@ -16,6 +19,9 @@ interface AlertsResp {
 export function AlertsPage({ r: _r }: { r: Route }) {
   const s = useAppState();
   const l = lang();
+  const [official, setOfficial] = useState<OfficialAlert[]>(nativeStatus()?.officialAlerts ?? []);
+  useEffect(() => onNativeStatus((st) => setOfficial(st.officialAlerts ?? [])), []);
+  useEffect(() => { if (NATIVE) postNative({ type: 'hello' }); }, []);
   const { data } = useFetch<AlertsResp>(`/api/alerts${s.env === 'drill' ? '?test=1' : ''}`, [s.lang], 15_000);
   const { data: mine } = useFetch<DeliveryInfo[] & { __offline?: boolean }>(s.device ? '/api/devices/me/deliveries' : null, [s.lang], 15_000);
 
@@ -54,7 +60,14 @@ export function AlertsPage({ r: _r }: { r: Route }) {
       </Notice>}
 
       <div class="section-title">{tx('Yetkili uyarılar', 'Authorized alerts')}</div>
-      {data && data.alerts.length === 0 && <div class="card empty">{tx('Kayıtlı uyarı yok.', 'No recorded alerts.')}</div>}
+      {NATIVE && (
+        <p class="small muted" style="margin:-4px 0 0">
+          {tx('Resmi kurumların etkin uyarıları', 'Active warnings from official agencies')} · {s.prefs.scope.mode === 'country' ? countryLabel(s.prefs.scope.country, l) : tx('Tüm dünya', 'Whole world')}
+          {' · '}<a href="#/ayarlar/bildirimler">{tx('Kapsamı değiştir', 'Change scope')}</a>
+        </p>
+      )}
+      {NATIVE && official.map((a) => <OfficialAlertCard key={a.id} a={a} />)}
+      {data && data.alerts.length === 0 && (!NATIVE || official.length === 0) && <div class="card empty">{tx('Şu an etkin yetkili uyarı yok.', 'No active authorized alerts right now.')}</div>}
       {data?.alerts.map((a) => {
         const [lbl, cls, ic] = stateLabel[a.state] ?? [a.state, 'neutral', 'info'];
         return (
@@ -93,6 +106,47 @@ export function AlertsPage({ r: _r }: { r: Route }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+const HAZARD_LABELS: Record<string, [string, string, string]> = {
+  storm: ['Tropik fırtına / kasırga', 'Tropical cyclone / hurricane', 'storm'],
+  flood: ['Sel', 'Flood', 'flood'],
+  volcano: ['Volkan', 'Volcano', 'volcano'],
+  wildfire: ['Orman yangını', 'Wildfire', 'fire'],
+  wind: ['Fırtına (rüzgâr)', 'Wind', 'storm'],
+  thunderstorm: ['Gök gürültülü fırtına', 'Thunderstorm', 'storm'],
+  snow: ['Kar / buzlanma', 'Snow / ice', 'alert'],
+  coastal: ['Kıyı olayı', 'Coastal event', 'flood'],
+  heat: ['Aşırı sıcak', 'Heat', 'alert'],
+  cold: ['Aşırı soğuk', 'Cold', 'alert'],
+  fog: ['Sis', 'Fog', 'alert'],
+  avalanche: ['Çığ', 'Avalanche', 'alert'],
+  tornado: ['Hortum', 'Tornado', 'tornado'],
+  tsunami: ['Tsunami', 'Tsunami', 'tsunami'],
+};
+
+function OfficialAlertCard({ a }: { a: OfficialAlert }) {
+  const l = lang();
+  const [tr, en, icon] = HAZARD_LABELS[a.hazard] ?? ['Hava uyarısı', 'Weather warning', 'alert'];
+  const red = a.level === 'red';
+  return (
+    <div class="card">
+      <div class="row wrap">
+        <span class={`pill ${red ? 'red' : 'amber'}`}><Icon name="alert" />{red ? tx('Kırmızı', 'Red') : tx('Turuncu', 'Orange')}</span>
+        <span class="pill neutral">{a.kind === 'national' ? tx('Ulusal · resmi', 'National · official') : tx('Uluslararası', 'International')}</span>
+        <strong class="row" style="gap:6px"><Icon name={icon} />{l === 'en' ? en : tr}</strong>
+      </div>
+      {a.title && <p style="margin:8px 0 2px"><strong>{a.title}</strong></p>}
+      <dl class="kv" style="margin-top:8px">
+        <dt>{tx('Yayımlayan', 'Provider')}</dt><dd>{a.provider}</dd>
+        {a.area && <><dt>{tx('Bölge', 'Area')}</dt><dd>{a.area.length > 220 ? `${a.area.slice(0, 220)}…` : a.area}</dd></>}
+        {a.kind === 'national' && a.country && <><dt>{tx('Ülke', 'Country')}</dt><dd>{countryLabel(a.country, l)}</dd></>}
+        <dt>{tx('Son güncelleme', 'Updated')}</dt><dd>{fmtDateTime(new Date(a.issuedAt).toISOString(), true)}</dd>
+        {a.expiresAt != null && <><dt>{tx('Geçerlilik', 'Valid until')}</dt><dd>{fmtDateTime(new Date(a.expiresAt).toISOString(), true)}</dd></>}
+      </dl>
+      {a.url && <a class="btn sm" href={a.url} target="_blank" rel="noopener noreferrer" style="margin-top:8px">{tx('Kaynakta aç', 'Open source')}</a>}
     </div>
   );
 }

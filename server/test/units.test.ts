@@ -66,6 +66,9 @@ Tarih      Saat      Enlem(N)  Boylam(E) Derinlik(km)  MD   ML   Mw    Yer      
   const recs = parseKoeriHtml(html);
   assert.equal(recs.length, 2);
   assert.equal(recs[0]!.source, 'KOERI');
+  // ASCII büyük harfli KOERI adlarında I → i olmalı ("Mılas" değil); bilinen adlar Türkçe yazılır.
+  assert.equal(recs[0]!.place, 'Bagdamlari-Milas (Muğla)');
+  assert.equal(recs[1]!.place, 'Karagur-Sındırgı (Balıkesir)');
   assert.equal(recs[0]!.originTime, '2026-11-27T19:23:42.000Z');
   assert.equal(recs[0]!.magnitude, 3.0);
   assert.equal(recs[0]!.magType, 'Mw');
@@ -171,4 +174,21 @@ test('Sismik Ağ envanter sıralaması (AFAD-TDTH, EEW-TR üzerinde) ve çoklu a
   assert.equal(gdacs[0]!.hazard, 'flood');
   assert.equal(gdacs[0]!.severity, 'warning');
   assert.equal(gdacs[0]!.url, 'https://www.gdacs.org/report.aspx?eventtype=FL&eventid=1');
+});
+
+test('Bildirim kapsamı: "seçili ülke" iken ülke dışındaki büyük deprem bildirilmez, "tüm dünya" iken bildirilir', async () => {
+  const { matchCatalogEvent } = await import('../../shared/src/match.ts');
+  const { defaultPrefs, sanitizePrefs } = await import('../../shared/src/defaults.ts');
+  const base = defaultPrefs();
+  const ev = { id: 'jp', hazard: 'earthquake' as const, isTest: false, originTime: new Date().toISOString(), lat: 38.3, lon: 142.4, depthKm: 10, magnitude: 7.0, magType: 'Mw', place: 'Japan', region: 'Japonya', summarySource: 'USGS' as const, status: 'active' as const, version: 1 };
+  const world = { ...base, active: { ...base.active, enabled: false } };
+  assert.ok(matchCatalogEvent(ev, world, Date.now()));
+  const country = sanitizePrefs({ ...world, scope: { mode: 'country', country: 'TR', bbox: [35, 43, 25, 45.5] } });
+  assert.equal(country.scope.mode, 'country');
+  assert.equal(matchCatalogEvent(ev, country, Date.now()), null);
+  assert.ok(matchCatalogEvent({ ...ev, lat: 38.4, lon: 27.1 }, country, Date.now()));
+  // Eski kayıtlarda kapsam/afet alanı yoksa varsayılanlar gelir.
+  const legacy = sanitizePrefs({ world: { enabled: true, minMag: 6 } });
+  assert.equal(legacy.scope.mode, 'world');
+  assert.equal(legacy.hazards.enabled, true);
 });
