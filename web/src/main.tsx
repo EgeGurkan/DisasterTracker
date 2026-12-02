@@ -6,6 +6,7 @@ import { App } from './app.tsx';
 import { getState, subscribe } from './state.ts';
 import { STANDALONE } from './standalone.ts';
 import { initNativeBridge } from './native.ts';
+import { startWebNotify } from './webNotify.ts';
 
 function applyLook() {
   const s = getState();
@@ -60,5 +61,6 @@ if ('serviceWorker' in navigator && window.isSecureContext && !import.meta.env.D
 }
 
 initNativeBridge();
+startWebNotify();
 
 render(<App />,document.getElementById('app')!);

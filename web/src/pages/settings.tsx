@@ -15,6 +15,7 @@ import { serverOnlyText, STANDALONE } from '../standalone.ts';
 import { NATIVE, nativeNotifyEnabled, nativeStatus, onNativeStatus, postNative, setNativeNotifyEnabled, type NativeStatus } from '../native.ts';
 import { COUNTRIES, countryLabel, getCountry } from '../countries.ts';
 import { detectDeviceLang, fmtDateTime, fmtDec, fmtRel, fmtTime, lang, tx } from '../i18n.ts';
+import { disableWebNotify, enableWebNotify, onWebNotifyChange, runCheck, sendWebTest, WEB_NOTIFY_SUPPORTED, webNotifyEnabled, webNotifyLast, webPermission } from '../webNotify.ts';
 
 export function SettingsPage({ r }: { r: Route }) {
   useAppState();
@@ -68,7 +69,7 @@ function Locations() {
 
   return (
     <div class="stack">
-      <p class="small muted" style="margin:0 4px">{STANDALONE && !NATIVE
+      <p class="small muted" style="margin:0 4px">{STANDALONE && !NATIVE && !WEB_NOTIFY_SUPPORTED
         ? tx('Depremler listesindeki mesafeler bu konumlara göre hesaplanır. Mevcut konumun telefonundan alınır; diğer yerleri arayarak eklersin.', 'Distances in the Earthquakes list are calculated from these locations. Your current location comes from your device; search to add other places.')
         : tx('Buradaki her konumun çevresindeki depremler için bildirim alırsın. Mevcut konumun telefonundan alınır; diğer yerleri arayarak eklersin (konum izni gerekmez).', 'You receive notifications for earthquakes around every location listed here. Current location uses device GPS; add other places via search (no location permission needed).')}</p>
 
@@ -277,7 +278,7 @@ function ScopeCard() {
 }
 
 /** Deprem dışı afetler ve ulusal resmi uyarılar (telefonda üretilir). */
-function HazardsCard({ st }: { st: NativeStatus | null }) {
+function HazardsCard({ st, web }: { st: NativeStatus | null; web?: boolean }) {
   const s = useAppState();
   const hz = s.prefs.hazards;
   const sc = s.prefs.scope;
@@ -299,12 +300,12 @@ function HazardsCard({ st }: { st: NativeStatus | null }) {
             desc={tx('Açıkken seçili ülkedeki her afet (yeşil/bilgi seviyesi dahil) bildirilir; aşağıdaki seviye yalnız ülke dışı için geçerli olur.',
               'When on, every disaster inside the selected country (including green/advisory) is notified; the level below then applies only outside it.')} />
         )}
-        <ToggleRow title={tx('Ulusal resmi uyarılar', 'National official warnings')} checked={hz.national}
+        {!web && <ToggleRow title={tx('Ulusal resmi uyarılar', 'National official warnings')} checked={hz.national}
           onChange={(v) => set({ national: v })}
           desc={feed
             ? tx(`${countryLabel(sc.country, 'tr')} meteoroloji/afet kurumunun uyarıları: ${feed}.`, `Warnings from the ${countryLabel(sc.country, 'en')} weather/disaster agency: ${feed}.`)
             : tx(`${countryLabel(sc.country, 'tr')} için herkese açık resmi uyarı akışı bulunamadı; bu ülke için yalnız GDACS uyarıları gelir.`, `No public official warning feed is available for ${countryLabel(sc.country, 'en')}; only GDACS alerts arrive for this country.`)}
-          example={tx('Turuncu uyarı · Fırtına (rüzgâr) · Yunanistan — Orange Wind for Attica · Kaynak: EMY (resmi)', 'Orange alert · Wind · Greece — Orange Wind for Attica · Source: HNMS (official)')} />
+          example={tx('Turuncu uyarı · Fırtına (rüzgâr) · Yunanistan — Orange Wind for Attica · Kaynak: EMY (resmi)', 'Orange alert · Wind · Greece — Orange Wind for Attica · Source: HNMS (official)')} />}
         <div class="field" style="margin:10px 0 0">
           <span class="label">{tx('En düşük seviye', 'Minimum level')}</span>
           <p class="small muted" style="margin:0 0 6px">{sc.mode === 'world'
@@ -316,10 +317,15 @@ function HazardsCard({ st }: { st: NativeStatus | null }) {
             <button type="button" class="chip" aria-pressed={hz.minLevel === 'red'} onClick={() => set({ minLevel: 'red' })}>{tx('Yalnız kırmızı', 'Red only')}</button>
           </div>
         </div>
-        <p class="small muted" style="margin:10px 0 0">
-          {tx('Etkin uyarı', 'Active alerts')}: {n} · <a href="#/uyarilar">{tx('Uyarılar sayfasında gör', 'See on Alerts page')}</a>
-        </p>
-        <button class="btn block" style="margin-top:10px" onClick={() => { postNative({ type: 'checkHazards' }); toast(tx('Uyarılar kontrol ediliyor…', 'Checking alerts…')); }}>{tx('Şimdi kontrol et', 'Check now')}</button>
+        {!web && (
+          <p class="small muted" style="margin:10px 0 0">
+            {tx('Etkin uyarı', 'Active alerts')}: {n} · <a href="#/uyarilar">{tx('Uyarılar sayfasında gör', 'See on Alerts page')}</a>
+          </p>
+        )}
+        <button class="btn block" style="margin-top:10px" onClick={() => {
+          if (web) void runCheck({ forceHazards: true }); else postNative({ type: 'checkHazards' });
+          toast(tx('Uyarılar kontrol ediliyor…', 'Checking alerts…'));
+        }}>{tx('Şimdi kontrol et', 'Check now')}</button>
       </div>
     </>
   );
@@ -327,6 +333,7 @@ function HazardsCard({ st }: { st: NativeStatus | null }) {
 
 function Notifications({ r }: { r: Route }) {
   if (STANDALONE && NATIVE) return <NotificationsNative />;
+  if (STANDALONE && WEB_NOTIFY_SUPPORTED) return <NotificationsWeb />;
   if (STANDALONE) {
     return (
       <div class="card">
@@ -337,6 +344,69 @@ function Notifications({ r }: { r: Route }) {
     );
   }
   return <NotificationsServer r={r} />;
+}
+
+/** Sunucusuz web: sekme açıkken (arka planda bile) işletim sistemi bildirimi; uygulamayla aynı kurallar. */
+function NotificationsWeb() {
+  const s = useAppState();
+  const [, force] = useState(0);
+  useEffect(() => onWebNotifyChange(() => force((x) => x + 1)), []);
+  const perm = webPermission();
+  const on = webNotifyEnabled() && perm === 'granted';
+  const last = webNotifyLast();
+  const w = s.prefs.world;
+  const a = s.prefs.active;
+  const savedOn = s.prefs.saved.filter((x) => x.enabled).length;
+  const turnOn = async () => {
+    const p = await enableWebNotify();
+    if (p === 'granted') toast(tx('Bildirimler açıldı.', 'Notifications are on.'));
+    else toast(tx('Bildirim izni verilmedi.', 'Notification permission was not granted.'));
+  };
+  return (
+    <div class="stack">
+      <div class="card">
+        <h3>{tx('Tarayıcı bildirimleri', 'Browser notifications')}</h3>
+        <p class="small muted">{tx(
+          'Sunucu gerekmez: bu sekme AFAD, Kandilli, EMSC, USGS ve diğer kaynakları dakikada bir kontrol eder; eşleşen depremler ve afetler için bilgisayarının ya da telefonunun bildirimini gösterir. Sekme arka planda ya da küçültülmüşken de çalışır; tarayıcı veya sekme kapalıyken bildirim gelmez.',
+          'No server needed: this tab checks AFAD, Kandilli, EMSC, USGS and other sources every minute and shows a system notification for matching earthquakes and disasters. It keeps working while the tab is in the background or minimized; nothing arrives while the browser or tab is closed.')}</p>
+        <ToggleRow title={tx('Bu tarayıcıda bildirim göster', 'Show notifications in this browser')} checked={on}
+          onChange={(v) => { if (v) void turnOn(); else disableWebNotify(); }} />
+        {perm === 'denied' && (
+          <Notice kind="amber" icon="bell">{tx(
+            'Bu site için bildirim izni engellenmiş. Adres çubuğundaki site ayarlarından (kilit simgesi) bildirimlere izin ver, sonra sayfayı yenile.',
+            'Notifications are blocked for this site. Allow them in the site settings (lock icon in the address bar), then reload the page.')}</Notice>
+        )}
+        {on && <button class="btn block" style="margin-top:10px" onClick={() => { void sendWebTest(); toast(tx('Test bildirimi gönderildi.', 'Test notification sent.')); }}>{tx('Test bildirimi gönder', 'Send test notification')}</button>}
+        {on && last.okAt && <p class="small muted" style="margin:10px 0 0">{tx('Son kontrol', 'Last check')}: {fmtRel(last.okAt)}{last.notifiedAt ? ` · ${tx('son bildirim', 'last alert')} ${fmtRel(last.notifiedAt)}` : ''}</p>}
+        {isIOS && <p class="small muted" style="margin:10px 0 0">{tx('iPhone ve iPad’de Safari açık sekmeden bildirim göstermez.', 'On iPhone and iPad, Safari does not show notifications from an open tab.')}</p>}
+      </div>
+
+      <ScopeCard />
+
+      <div class="section-title">{tx('Büyük depremler (konumdan bağımsız)', 'Major earthquakes (any location)')}</div>
+      <div class="card">
+        <ToggleRow title={tx('Bu büyüklüğün üstündeki her deprem için bildir', 'Notify for every earthquake above this magnitude')} checked={w.enabled}
+          onChange={(v) => updatePrefs((p) => ({ ...p, world: { ...p.world, enabled: v } }))}
+          desc={s.prefs.scope.mode === 'country'
+            ? tx(`Yalnız ${countryLabel(s.prefs.scope.country, 'tr')} sınırları içinde; konum izni gerekmez.`, `Only within ${countryLabel(s.prefs.scope.country, 'en')}; no location permission needed.`)
+            : tx('Dünyanın her yerinde; konum izni gerekmez.', 'Anywhere in the world; no location permission needed.')} />
+        {w.enabled && (
+          <div class="chips" style="margin-top:8px">{BIG_QUAKE_STEPS.map((m) => <button key={m} class="chip" aria-pressed={w.minMag === m} onClick={() => updatePrefs((p) => ({ ...p, world: { ...p.world, minMag: m } }))}>M {fmtDec(m)}+</button>)}</div>
+        )}
+      </div>
+
+      <HazardsCard st={null} web />
+
+      <div class="section-title">{tx('Konumların', 'Your locations')}</div>
+      <div class="card">
+        <p class="small" style="margin:0">
+          {tx('Mevcut konum', 'Current location')}: {a.enabled ? `${a.radiusKm} km · M ${fmtDec(a.minMag)}+` : tx('kapalı', 'off')} · {tx('Kayıtlı yer', 'Saved places')}: {savedOn}
+        </p>
+        <p class="small muted" style="margin:6px 0 0">{tx('Bir deprem birden çok konumunla eşleşse de tek bildirim gösterilir.', 'An earthquake that matches several of your places is shown once.')}</p>
+        <a class="btn block" style="margin-top:10px" href="#/ayarlar/konumlar"><Icon name="pin" /> {tx('Konumları ve eşikleri düzenle', 'Edit locations and thresholds')}</a>
+      </div>
+    </div>
+  );
 }
 
 function NotificationsServer({ r }: { r: Route }) {

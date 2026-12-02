@@ -64,7 +64,7 @@ Birden çok kurum aynı depremi bildirdiğinde kayıtlar tek olayda birleştiril
 
 ## Tek Dosyalı Sürümde Olmayanlar
 
-- **Tarayıcıda bildirimler** (kilit ekranı uyarıları), bildirim geçmişi, sohbet ve "Hissettin mi?". Bunlar sunucu sürümü gerektirir. Android uygulaması deprem ve afet bildirimlerini telefonda kendisi üretir.
+- **Tarayıcı kapalıyken bildirimler** (Web Push ile kilit ekranı uyarıları), bildirim geçmişi, sohbet ve "Hissettin mi?". Bunlar sunucu sürümü gerektirir. Sekme açıkken (arka planda ya da küçültülmüş olsa da) tek dosyalı sürüm Chrome, Edge, Firefox, Opera ve Android Chrome'da sistem bildirimi gösterir: **Menü → Ayarlar → Bildirimler** altından aç. Android uygulaması deprem ve afet bildirimlerini telefonda kendisi üretir.
 - **AFAD'ın Kendi Servisi**: AFAD tarayıcıdan doğrudan erişime izin vermez; ölçümleri EMSC üzerinden gelir. Kurumlar arasında büyüklükler birkaç onda bir farklı olabilir.
 - **Deprem Erken Uyarısı**: Türkiye için kullanım hakları doğrulanmış yetkili bir erken uyarı akışı yoktur.
 - **Çevrimdışı Yeniden Açma**: Sayfa açık kaldığı sürece düdük, kişiler, mesaj taslakları ve rehberler internetsiz çalışır; sayfayı çevrimdışıyken yeniden açmak için sunucu (PWA) sürümü ya da `index.html` dosyasını içeren APK gerekir.

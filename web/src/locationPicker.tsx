@@ -14,7 +14,8 @@ import { tileLayer } from './pages/map.tsx';
 import { STANDALONE } from './standalone.ts';
 import { NATIVE } from './native.ts';
 /** Bildirimsiz sürüm: yalnız tarayıcıdaki sunucusuz web; Android uygulaması bildirimleri telefonda üretir. */
-const NO_NOTIFY = STANDALONE && !NATIVE;
+const NO_NOTIFY = STANDALONE && !NATIVE && !WEB_NOTIFY_SUPPORTED;
+import { WEB_NOTIFY_SUPPORTED } from './webNotify.ts';
 import { fmtDec, fmtTime, isEn, lang, tx } from './i18n.ts';
 
 function PlaceSearch({ onPick }: { onPick: (r: PlaceResult) => void }) {

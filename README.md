@@ -61,7 +61,7 @@ When several agencies report the same earthquake, they are merged into one event
 
 ## Not Included In The Single-File Version
 
-- **Notifications** (alerts on the lock screen), notification history, chat and "Did you feel it?". These need the server edition described below.
+- **Notifications while the browser is closed** (Web Push to the lock screen), notification history, chat and "Did you feel it?". These need the server edition described below. While the tab is open, even in the background or minimized, the single-file version shows system notifications on Chrome, Edge, Firefox, Opera and Chrome for Android: turn them on under **Menu → Settings → Notifications**.
 - **AFAD's Own Service**: AFAD does not allow direct browser access, so its measurements arrive via EMSC; magnitudes may differ by a few tenths between agencies.
 - **Earthquake Early Warning**: There is no authorized early-warning feed for Türkiye with verified usage rights.
 - **Offline Reopen**: While the page is open, the whistle, contacts, message drafts and guides work without internet; reopening the page offline needs the server (PWA) edition or an APK that bundles `index.html`.
