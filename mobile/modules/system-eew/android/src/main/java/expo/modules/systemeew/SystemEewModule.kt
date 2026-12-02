@@ -74,6 +74,11 @@ class SystemEewModule : Module() {
       HazardWatch.check(ctx, force)
     }
 
+    // Afetler listesinden (JS) gelen olayları birleştirir ve gerekiyorsa bildirir.
+    AsyncFunction("ingestHazards") { json: String ->
+      HazardWatch.ingest(ctx, json)
+    }
+
     Function("getOfficialAlerts") { Store.prefs(ctx).getString(Store.KEY_OFFICIAL, "[]") }
 
     // Gömülü web arayüzünü (assets/web/index.html) okur; WebView onu https kökenle açar.

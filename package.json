@@ -15,6 +15,7 @@
     "typecheck": "tsc -p server && tsc -p web",
     "scenario": "node server/scripts/scenario.ts",
     "report": "node server/scripts/report.ts",
+    "hazard-e2e": "node server/scripts/hazard-e2e.ts",
     "tunnel": "cloudflared tunnel --url http://localhost:8787"
   }
 }

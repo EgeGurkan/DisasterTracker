@@ -233,7 +233,8 @@ export async function fetchTsunamiHazards(timeoutMs = 8_000): Promise<DisasterEv
         updatedAt: safeIso(f.properties.updated) ?? t,
         lat,
         lon,
-        severity: mag != null && mag >= 7 ? 'severe' : 'warning',
+        // USGS "tsunami" bayrağı bir uyarı değil, bülten yayımlandığını gösterir; seviyeyi büyüklük belirler.
+        severity: mag != null && mag >= 7.5 ? 'severe' : mag != null && mag >= 7 ? 'warning' : 'advisory',
         metricLabel: mag != null ? `M ${mag.toFixed(1)} · Tsunami` : 'Tsunami',
         description: 'Tsunami information/bulletin issued following offshore seismic event (NOAA / PTWC / USGS).',
         source: 'NOAA/USGS',

@@ -12,6 +12,9 @@ import { pickMergeTarget, summarize } from '../../shared/src/merge';
 import { buildCatalogText, inQuietHours, matchCatalogEvent, MAX_NOTIFY_AGE_MS } from '../../shared/src/match';
 import { haversineKm } from '../../shared/src/geo';
 import { fetchAfad, fetchEmsc, fetchUsgs } from '../../server/src/sources/adapters';
+import { fetchAllMultiHazards } from '../../server/src/sources/hazards';
+import { inCountryBounds } from '../../web/src/countries';
+import type { DisasterEvent } from '../../shared/src/types';
 import * as SystemEew from '../modules/system-eew';
 
 // Hermes'te AbortSignal.timeout olmayabilir; adaptörler bunu kullanır.
@@ -121,10 +124,10 @@ export function runQuakeCheck(): Promise<number> {
 async function doCheck(): Promise<number> {
   const stored = await loadPrefs();
   if (!stored || !stored.enabled) return 0;
-  // Sürekli izleme açıksa taramayı yerel hizmet yapar; burada tekrar bildirim üretilmez.
-  if (SystemEew.getAlwaysOn()) return 0;
-  // Kasırga/sel/volkan/orman yangını (GDACS) ve ulusal resmi uyarılar yerel modülde taranır (kendi aralığıyla).
-  const hazardShown = await SystemEew.checkHazards(false);
+  // Deprem dışı afetler (Afetler listesindeki tüm kaynaklar) her durumda buradan yerel modüle verilir.
+  const hazardShown = await runHazardIngest(false).catch(() => 0);
+  // Sürekli izleme açıksa deprem taramasını yerel hizmet yapar; burada tekrar bildirim üretilmez.
+  if (SystemEew.getAlwaysOn()) return hazardShown;
   const now = Date.now();
   await saveStatus({ lastRunAt: new Date(now).toISOString() });
 
@@ -166,4 +169,42 @@ async function doCheck(): Promise<number> {
   await AsyncStorage.setItem(SENT_KEY, JSON.stringify(sent.slice(-200)));
   await saveStatus({ lastOkAt: new Date().toISOString(), lastError: errors.length ? errors.join(' · ') : null, ...(shown ? { lastNotified: new Date().toISOString() } : {}) });
   return shown + hazardShown;
+}
+
+// ---------------- Deprem dışı afetler ----------------
+const HAZARD_FETCH_EVERY_MS = 5 * 60_000;
+let hazardCache: { at: number; items: DisasterEvent[] } | null = null;
+let hazardRunning: Promise<number> | null = null;
+
+const LEVEL: Record<DisasterEvent['severity'], 'green' | 'orange' | 'red'> = { severe: 'red', warning: 'orange', watch: 'green', advisory: 'green' };
+
+/**
+ * Afetler listesindeki kaynakları (NASA EONET, NOAA NWS/IEM, USGS volkan, tsunami bültenleri) çeker ve yerel modüle verir;
+ * GDACS ve ulusal uyarıları yerel modül kendisi çeker. Kurallar (seçili ülke / tüm dünya, seviye) yerel modülde uygulanır.
+ * force: önbelleği yok sayıp yeniden çeker. Tercih değişince force=false ile çağrılır: önbellek yeniden eşleştirilir.
+ */
+export function runHazardIngest(force: boolean): Promise<number> {
+  hazardRunning ??= doHazardIngest(force).finally(() => { hazardRunning = null; });
+  return hazardRunning;
+}
+
+async function doHazardIngest(force: boolean): Promise<number> {
+  const stored = await loadPrefs();
+  if (!stored) return 0;
+  const now = Date.now();
+  if (force || !hazardCache || now - hazardCache.at >= HAZARD_FETCH_EVERY_MS) {
+    try {
+      hazardCache = { at: now, items: await fetchAllMultiHazards({ includeGdacs: false }) };
+    } catch { /* önceki önbellek kullanılır */ }
+  }
+  if (!hazardCache) return SystemEew.checkHazards(force);
+  const sc = stored.prefs.scope;
+  const items = hazardCache.items
+    .filter((e) => now - Date.parse(e.updatedAt || e.originTime) <= 72 * 3600_000)
+    .map((e) => ({
+      id: e.id, kind: 'international', provider: e.source, hazard: e.hazard, level: LEVEL[e.severity] ?? 'green',
+      title: e.title, area: e.place, country: inCountryBounds(e.lat, e.lon, sc.country, e.place) ? sc.country : null, geoChecked: true,
+      issuedAt: Date.parse(e.updatedAt || e.originTime), expiresAt: null, url: e.url, lat: e.lat, lon: e.lon,
+    }));
+  return SystemEew.ingestHazards(JSON.stringify(items));
 }

@@ -19,6 +19,7 @@ interface AlertsResp {
 export function AlertsPage({ r: _r }: { r: Route }) {
   const s = useAppState();
   const l = lang();
+  const [showAll, setShowAll] = useState(false);
   const [official, setOfficial] = useState<OfficialAlert[]>(nativeStatus()?.officialAlerts ?? []);
   useEffect(() => onNativeStatus((st) => setOfficial(st.officialAlerts ?? [])), []);
   useEffect(() => { if (NATIVE) postNative({ type: 'hello' }); }, []);
@@ -62,11 +63,12 @@ export function AlertsPage({ r: _r }: { r: Route }) {
       <div class="section-title">{tx('Yetkili uyarılar', 'Authorized alerts')}</div>
       {NATIVE && (
         <p class="small muted" style="margin:-4px 0 0">
-          {tx('Resmi kurumların etkin uyarıları', 'Active warnings from official agencies')} · {s.prefs.scope.mode === 'country' ? countryLabel(s.prefs.scope.country, l) : tx('Tüm dünya', 'Whole world')}
+          {tx('Etkin afet uyarıları (GDACS, NOAA, NASA, USGS, JMA ve ulusal kurumlar)', 'Active disaster alerts (GDACS, NOAA, NASA, USGS, JMA and national agencies)')} · {s.prefs.scope.mode === 'country' ? countryLabel(s.prefs.scope.country, l) : tx('Tüm dünya', 'Whole world')}
           {' · '}<a href="#/ayarlar/bildirimler">{tx('Kapsamı değiştir', 'Change scope')}</a>
         </p>
       )}
-      {NATIVE && official.map((a) => <OfficialAlertCard key={a.id} a={a} />)}
+      {NATIVE && official.slice(0, showAll ? official.length : 20).map((a) => <OfficialAlertCard key={a.id} a={a} />)}
+      {NATIVE && !showAll && official.length > 20 && <button class="btn block" onClick={() => setShowAll(true)}>{tx(`Tümünü göster (${official.length})`, `Show all (${official.length})`)}</button>}
       {data && data.alerts.length === 0 && (!NATIVE || official.length === 0) && <div class="card empty">{tx('Şu an etkin yetkili uyarı yok.', 'No active authorized alerts right now.')}</div>}
       {data?.alerts.map((a) => {
         const [lbl, cls, ic] = stateLabel[a.state] ?? [a.state, 'neutral', 'info'];
@@ -111,7 +113,7 @@ export function AlertsPage({ r: _r }: { r: Route }) {
 }
 
 const HAZARD_LABELS: Record<string, [string, string, string]> = {
-  storm: ['Tropik fırtına / kasırga', 'Tropical cyclone / hurricane', 'storm'],
+  storm: ['Fırtına / kasırga', 'Storm / hurricane', 'storm'],
   flood: ['Sel', 'Flood', 'flood'],
   volcano: ['Volkan', 'Volcano', 'volcano'],
   wildfire: ['Orman yangını', 'Wildfire', 'fire'],
@@ -134,15 +136,16 @@ function OfficialAlertCard({ a }: { a: OfficialAlert }) {
   return (
     <div class="card">
       <div class="row wrap">
-        <span class={`pill ${red ? 'red' : 'amber'}`}><Icon name="alert" />{red ? tx('Kırmızı', 'Red') : tx('Turuncu', 'Orange')}</span>
-        <span class="pill neutral">{a.kind === 'national' ? tx('Ulusal · resmi', 'National · official') : tx('Uluslararası', 'International')}</span>
+        <span class={`pill ${red ? 'red' : a.level === 'orange' ? 'amber' : 'teal'}`}><Icon name={a.level === 'green' ? 'info' : 'alert'} />{red ? tx('Kırmızı', 'Red') : a.level === 'orange' ? tx('Turuncu', 'Orange') : tx('Bilgi', 'Advisory')}</span>
+        {a.home && a.country && <span class="pill neutral"><Icon name="pin" />{countryLabel(a.country, l)}</span>}
+        {a.kind === 'national' && <span class="pill neutral">{tx('Ulusal · resmi', 'National · official')}</span>}
         <strong class="row" style="gap:6px"><Icon name={icon} />{l === 'en' ? en : tr}</strong>
       </div>
       {a.title && <p style="margin:8px 0 2px"><strong>{a.title}</strong></p>}
       <dl class="kv" style="margin-top:8px">
         <dt>{tx('Yayımlayan', 'Provider')}</dt><dd>{a.provider}</dd>
         {a.area && <><dt>{tx('Bölge', 'Area')}</dt><dd>{a.area.length > 220 ? `${a.area.slice(0, 220)}…` : a.area}</dd></>}
-        {a.kind === 'national' && a.country && <><dt>{tx('Ülke', 'Country')}</dt><dd>{countryLabel(a.country, l)}</dd></>}
+        {a.kind === 'national' && a.country && !a.home && <><dt>{tx('Ülke', 'Country')}</dt><dd>{countryLabel(a.country, l)}</dd></>}
         <dt>{tx('Son güncelleme', 'Updated')}</dt><dd>{fmtDateTime(new Date(a.issuedAt).toISOString(), true)}</dd>
         {a.expiresAt != null && <><dt>{tx('Geçerlilik', 'Valid until')}</dt><dd>{fmtDateTime(new Date(a.expiresAt).toISOString(), true)}</dd></>}
       </dl>

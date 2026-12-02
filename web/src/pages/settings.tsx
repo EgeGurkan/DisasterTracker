@@ -247,8 +247,8 @@ function ScopeCard() {
       <div class="section-title">{tx('Bildirim kapsamı', 'Notification scope')}</div>
       <div class="card">
         <p class="small muted" style="margin-top:0">{tx(
-          'Büyük depremler ve afet uyarıları (kasırga, sel, volkan, orman yangını) için geçerlidir. Konumlarına yakın depremler bundan etkilenmez.',
-          'Applies to major earthquakes and disaster alerts (hurricanes, floods, volcanoes, wildfires). Quakes near your locations are not affected.')}</p>
+          'Büyük depremler ve tüm afet bildirimleri (kasırga, sel, hortum, volkan, orman yangını, tsunami) için geçerlidir. Seçili ülkedeki afetler her iki seçenekte de bildirilir. Konumlarına yakın depremler bundan etkilenmez.',
+          'Applies to major earthquakes and all disaster alerts (hurricanes, floods, tornadoes, volcanoes, wildfires, tsunamis). Disasters in the selected country are notified in both modes. Quakes near your locations are not affected.')}</p>
         <div class="chips" role="group" aria-label={tx('Bildirim kapsamı', 'Notification scope')}>
           <button type="button" class="chip" aria-pressed={sc.mode === 'country'} onClick={() => setScope({ mode: 'country' })}><Icon name="pin" /> {tx('Seçili ülke', 'Selected country')}</button>
           <button type="button" class="chip" aria-pressed={sc.mode === 'world'} onClick={() => setScope({ mode: 'world' })}><Icon name="globe" /> {tx('Tüm dünya', 'Whole world')}</button>
@@ -277,13 +277,19 @@ function HazardsCard({ st }: { st: NativeStatus | null }) {
   const n = st?.officialAlerts?.length ?? 0;
   return (
     <>
-      <div class="section-title">{tx('Afetler ve resmi uyarılar', 'Disasters & official warnings')}</div>
+      <div class="section-title">{tx('Afet bildirimleri ve resmi uyarılar', 'Disaster alerts & official warnings')}</div>
       <div class="card">
-        <ToggleRow title={tx('Kasırga, sel, volkan, orman yangını', 'Hurricanes, floods, volcanoes, wildfires')} checked={hz.enabled}
+        <ToggleRow title={tx('Tüm afetler için bildirim', 'Notifications for all disasters')} checked={hz.enabled}
           onChange={(v) => set({ enabled: v })}
-          desc={tx(`GDACS (BM/AB küresel afet uyarı sistemi) turuncu ve kırmızı uyarıları · ${sc.mode === 'country' ? countryLabel(sc.country, 'tr') : 'tüm dünya'}.`,
-            `GDACS (UN/EU global disaster alert system) orange and red alerts · ${sc.mode === 'country' ? countryLabel(sc.country, 'en') : 'whole world'}.`)}
-          example={tx('Kırmızı uyarı · Tropik fırtına / kasırga — Tropical Cyclone MURASU-26 · Kaynak: GDACS', 'Red alert · Tropical cyclone / hurricane — Tropical Cyclone MURASU-26 · Source: GDACS')} />
+          desc={tx('Kasırga/fırtına, sel, hortum, volkan, orman yangını ve tsunami — Afetler listesindeki tüm kaynaklar (GDACS, NASA EONET, NOAA, USGS, JMA). Bildirim ekranın üstünde açılır.',
+            'Hurricanes/storms, floods, tornadoes, volcanoes, wildfires and tsunamis — every source in the Disasters list (GDACS, NASA EONET, NOAA, USGS, JMA). Notifications pop up on screen.')}
+          example={tx('Turuncu uyarı · Sel — Flash Flood Warning · Kaynak: NOAA NWS', 'Orange alert · Flood — Flash Flood Warning · Source: NOAA NWS')} />
+        {hz.enabled && (
+          <ToggleRow title={tx(`${countryLabel(sc.country, 'tr')} içinde her seviyede bildir`, `Notify at every level inside ${countryLabel(sc.country, 'en')}`)} checked={hz.countryAll}
+            onChange={(v) => set({ countryAll: v })}
+            desc={tx('Açıkken seçili ülkedeki her afet (yeşil/bilgi seviyesi dahil) bildirilir; aşağıdaki seviye yalnız ülke dışı için geçerli olur.',
+              'When on, every disaster inside the selected country (including green/advisory) is notified; the level below then applies only outside it.')} />
+        )}
         <ToggleRow title={tx('Ulusal resmi uyarılar', 'National official warnings')} checked={hz.national}
           onChange={(v) => set({ national: v })}
           desc={feed
@@ -292,13 +298,17 @@ function HazardsCard({ st }: { st: NativeStatus | null }) {
           example={tx('Turuncu uyarı · Fırtına (rüzgâr) · Yunanistan — Orange Wind for Attica · Kaynak: EMY (resmi)', 'Orange alert · Wind · Greece — Orange Wind for Attica · Source: HNMS (official)')} />
         <div class="field" style="margin:10px 0 0">
           <span class="label">{tx('En düşük seviye', 'Minimum level')}</span>
+          <p class="small muted" style="margin:0 0 6px">{sc.mode === 'world'
+            ? tx('Tüm dünya kapsamında ülke dışındaki afetler için.', 'For disasters outside the selected country (whole-world scope).')
+            : tx('Kapsam "Seçili ülke": ülke dışındaki afetler bildirilmez.', 'Scope is "Selected country": disasters elsewhere are not notified.')}</p>
           <div class="chips">
+            <button type="button" class="chip" aria-pressed={hz.minLevel === 'green'} onClick={() => set({ minLevel: 'green' })}>{tx('Tümü', 'All')}</button>
             <button type="button" class="chip" aria-pressed={hz.minLevel === 'orange'} onClick={() => set({ minLevel: 'orange' })}>{tx('Turuncu ve kırmızı', 'Orange and red')}</button>
             <button type="button" class="chip" aria-pressed={hz.minLevel === 'red'} onClick={() => set({ minLevel: 'red' })}>{tx('Yalnız kırmızı', 'Red only')}</button>
           </div>
         </div>
         <p class="small muted" style="margin:10px 0 0">
-          {tx('Etkin resmi uyarı', 'Active official alerts')}: {n} · <a href="#/uyarilar">{tx('Uyarılar sayfasında gör', 'See on Alerts page')}</a>
+          {tx('Etkin uyarı', 'Active alerts')}: {n} · <a href="#/uyarilar">{tx('Uyarılar sayfasında gör', 'See on Alerts page')}</a>
         </p>
         <button class="btn block" style="margin-top:10px" onClick={() => { postNative({ type: 'checkHazards' }); toast(tx('Uyarılar kontrol ediliyor…', 'Checking alerts…')); }}>{tx('Şimdi kontrol et', 'Check now')}</button>
       </div>

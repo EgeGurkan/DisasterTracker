@@ -39,7 +39,12 @@ function PlaceSearch({ onPick }: { onPick: (r: PlaceResult) => void }) {
         <input id="placeq" class="input" type="search" autoComplete="off"
           placeholder={tx('Şehir, ilçe, mahalle veya adres ara', 'Search city, district, neighborhood, or address')}
           value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
-        {busy && <span class="spin" aria-label={tx('Aranıyor', 'Searching')} />}
+        {(busy || q) && (
+          <span class="search-end">
+            {busy && <span class="spin" role="status" aria-label={tx('Aranıyor', 'Searching')} />}
+            {q && <button type="button" class="search-clear" aria-label={tx('Aramayı temizle', 'Clear search')} onClick={() => { setQ(''); (document.getElementById('placeq') as HTMLInputElement | null)?.focus(); }}><Icon name="close" /></button>}
+          </span>
+        )}
       </div>
       {offline && <p class="small muted" style="margin:6px 4px">{tx('Çevrimdışısın; yalnız il adları aranabiliyor.', 'You are offline; only province names can be searched.')}</p>}
       {res.length > 0 && (

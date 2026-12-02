@@ -16,6 +16,7 @@ interface SystemEewNative {
   ensureWatchRunning(): void;
   readWebHtml(): Promise<string>;
   checkHazards(force: boolean): Promise<number>;
+  ingestHazards(json: string): Promise<number>;
   getOfficialAlerts(): string;
   addListener(name: 'onSystemAlert', cb: (e: { json: string }) => void): Sub;
 }
@@ -41,8 +42,11 @@ export const readWebHtml = async (): Promise<string | null> => { try { return (a
 /** Afet (GDACS) ve ulusal resmi uyarıları tarar (süre dolduysa ya da force). Gösterilen bildirim sayısı. */
 export const checkHazards = async (force = false): Promise<number> => { try { return (await N?.checkHazards(force)) ?? 0; } catch { return 0; } };
 
+/** Afetler listesindeki olayları yerel uyarı listesine verir (birleştirir, kurallara göre bildirir). */
+export const ingestHazards = async (json: string): Promise<number> => { try { return (await N?.ingestHazards(json)) ?? 0; } catch { return 0; } };
+
 export interface OfficialAlert {
-  id: string; kind: 'international' | 'national'; provider: string; hazard: string; level: 'orange' | 'red';
+  id: string; kind: 'international' | 'national'; provider: string; hazard: string; level: 'green' | 'orange' | 'red'; home?: boolean;
   title: string; area: string; country: string | null; issuedAt: number; expiresAt: number | null; url: string | null; lat: number | null; lon: number | null;
 }
 export function getOfficialAlerts(): OfficialAlert[] {

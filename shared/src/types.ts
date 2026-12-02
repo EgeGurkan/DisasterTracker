@@ -110,8 +110,10 @@ export interface HazardPrefs {
   enabled: boolean;
   /** Seçili ülkenin resmi meteoroloji/afet kurumu uyarıları (MeteoAlarm, ABD NWS). */
   national: boolean;
-  /** En düşük uyarı seviyesi: turuncu ve üstü ya da yalnız kırmızı. */
-  minLevel: 'orange' | 'red';
+  /** Seçili ülke dışı (tüm dünya kapsamında) en düşük seviye: tümü, turuncu ve üstü ya da yalnız kırmızı. */
+  minLevel: 'green' | 'orange' | 'red';
+  /** Seçili ülkedeki afetler her seviyede bildirilsin. */
+  countryAll: boolean;
 }
 
 /** Telefonda üretilen resmi uyarı kaydı (Uyarılar sayfasında "Yetkili uyarılar" altında gösterilir). */
@@ -120,7 +122,9 @@ export interface OfficialAlert {
   kind: 'international' | 'national';
   provider: string;
   hazard: string;
-  level: 'orange' | 'red';
+  level: 'green' | 'orange' | 'red';
+  /** Seçili ülkede mi */
+  home?: boolean;
   title: string;
   area: string;
   country: string | null;

@@ -94,7 +94,7 @@ export function defaultPrefs(): DevicePrefs {
     saved: [],
     world: { enabled: true, minMag: 6.5 },
     scope: { mode: 'world', country: 'TR', bbox: [35.0, 43.0, 25.0, 45.5] },
-    hazards: { enabled: true, national: true, minLevel: 'orange' },
+    hazards: { enabled: true, national: true, minLevel: 'orange', countryAll: true },
     eew: { enabled: true, maxKm: null, remoteSound: false },
     channels: {
       depremYakin: true, depremDunya: true, uyarilar: true, harita: false, raporlar: false,
@@ -156,7 +156,8 @@ export function sanitizePrefs(input: unknown): DevicePrefs {
   const hazards: DevicePrefs['hazards'] = {
     enabled: hz.enabled ?? d.hazards.enabled,
     national: hz.national ?? d.hazards.national,
-    minLevel: hz.minLevel === 'red' ? 'red' : 'orange',
+    minLevel: hz.minLevel === 'red' || hz.minLevel === 'green' ? hz.minLevel : 'orange',
+    countryAll: hz.countryAll ?? d.hazards.countryAll,
   };
   const qh = (o.quietHours ?? {}) as Partial<DevicePrefs['quietHours']>;
   const hm = (v: unknown, def: string) => (typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) ? v : def);

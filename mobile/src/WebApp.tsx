@@ -7,7 +7,7 @@ import { AppState, BackHandler, StatusBar, StyleSheet, View } from 'react-native
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
-import { ensureChannels, loadPrefs, loadStatus, runQuakeCheck, savePrefs, CH_QUAKE, type StoredPrefs } from './quakeWatch';
+import { ensureChannels, loadPrefs, loadStatus, runHazardIngest, runQuakeCheck, savePrefs, CH_QUAKE, type StoredPrefs } from './quakeWatch';
 import { registerQuakeTask } from './backgroundTask';
 import * as SystemEew from '../modules/system-eew';
 
@@ -162,7 +162,7 @@ export default function WebApp() {
       case 'prefs':
         await savePrefs(msg.data);
         // Kapsam/ülke değiştiyse resmi uyarı listesi yeniden hesaplanır (gerekirse yeniden çekilir).
-        void SystemEew.checkHazards(false).finally(() => { void sendStatus(); });
+        void runHazardIngest(false).finally(() => { void sendStatus(); });
         break;
       case 'getPrefs': {
         const p = await loadPrefs();
@@ -180,10 +180,10 @@ export default function WebApp() {
         break;
       case 'checkNow':
         await runQuakeCheck().catch(() => {});
-        await SystemEew.checkHazards(true);
+        await runHazardIngest(true).catch(() => 0);
         break;
       case 'checkHazards':
-        await SystemEew.checkHazards(true);
+        await runHazardIngest(true).catch(() => 0);
         break;
       case 'eewOpenAccess':
         SystemEew.openAccessSettings();
