@@ -282,7 +282,7 @@ export function MapPage({ r }: { r: Route }) {
             <button class="btn sm" onClick={() => void goMe()} aria-label={tx('Mevcut konumuma git', 'Go to my location')}><Icon name="locate" /></button>
             <button class="btn sm" onClick={() => setLayersOpen(true)} aria-label={tx('Katmanlar ve harita bilgileri', 'Layers and map info')} aria-haspopup="dialog"><Icon name="layers" /></button>
           </div>
-          <div class="map-legend" aria-hidden="true">
+          <div class="map-legend cap" aria-hidden="true">
             {needEq && <>
               <span><i style="background:#2E8B57" />&lt;3</span><span><i style="background:#8DA300" />3–4</span><span><i style="background:#E59400" />4–5</span><span><i style="background:#E5532B" />5–6</span><span><i style="background:#C62828" />6+</span>
               {layers.felt && <span class="felt-key"><i class="ring" />{tx('hissedilme', 'felt area')}</span>}
@@ -327,7 +327,7 @@ export function MapPage({ r }: { r: Route }) {
         </Sheet>
       )}
       {detailNode && (wide
-        ? <aside class="detail-pane" aria-label={tx('Afet ayrıntısı', 'Disaster details')}>{detailNode}</aside>
+        ? <aside class="detail-pane" aria-label={tx('Afet ayrıntısı', 'Disaster details')}><button type="button" class="detail-close" onClick={() => go('/harita')} aria-label={tx('Ayrıntıyı kapat', 'Close details')} title={tx('Kapat', 'Close')}><Icon name="close" /></button><div class="detail-scroll">{detailNode}</div></aside>
         : <Sheet title={tx('Afet ayrıntısı', 'Disaster details')} onClose={() => go('/harita')}>{detailNode}</Sheet>)}
     </div>
   );

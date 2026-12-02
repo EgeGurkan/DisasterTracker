@@ -224,7 +224,7 @@ export function App() {
             </div>
           </div>
         </header>
-        <main id="main" class={`main page-${pageWidth(r)}`} tabIndex={-1}>
+        <main id="main" class={`main page-${pageWidth(r)} ${sec === 'afetler' ? 'page-fill' : ''}`} tabIndex={-1}>
           <Page r={r} />
         </main>
       </div>

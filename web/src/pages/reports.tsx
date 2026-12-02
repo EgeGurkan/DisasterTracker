@@ -95,7 +95,7 @@ export function ReportsPage() {
           <button key={k} role="tab" aria-selected={range === k} onClick={() => setRange(k)}>{l}</button>
         ))}
       </div>
-      <div class="chips">
+      <div class="chips cap">
         <button class="chip" aria-pressed={region === 'tr'} onClick={() => setRegion('tr')}>{tx('Türkiye ve çevresi', 'Türkiye & region')}</button>
         <button class="chip" aria-pressed={region === 'world'} onClick={() => setRegion('world')}>{tx('Dünya', 'Worldwide')}</button>
         {[0, 2, 3, 4].map((m) => <button key={m} class="chip" aria-pressed={minMag === m} onClick={() => setMinMag(m)}>{m ? `M ${m}+` : tx('Tüm büyüklükler', 'All magnitudes')}</button>)}

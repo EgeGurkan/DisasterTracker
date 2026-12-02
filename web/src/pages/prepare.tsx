@@ -69,7 +69,7 @@ function Guide() {
   const guide = getGuide();
   return (
     <div class="stack">
-      <div class="chips" role="tablist">
+      <div class="chips cap" role="tablist">
         {([
           ['before', tx('Öncesinde', 'Before')],
           ['during', tx('Sarsıntı sırasında', 'During shaking')],

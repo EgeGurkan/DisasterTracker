@@ -4,6 +4,8 @@ import readmeFull from '../../../README.md?raw';
 
 // Uygulamada README'nin yalnız kullanıcıya dönük ilk bölümü gösterilir; geliştirici bölümü işaretten sonra başlar.
 const readme = readmeFull.split('<!-- about:end -->')[0]!;
+// Türkçe dilde Hakkında sayfası README'nin Türkçe karşılığını gösterir.
+import readmeTr from '../../../README.tr.md?raw';
 import { lang } from '../i18n.ts';
 import { useAppState } from '../state.ts';
 
@@ -90,10 +92,10 @@ function render(md: string): ComponentChildren[] {
 
 export function AboutPage() {
   useAppState();
+  const tr = lang() === 'tr';
   return (
     <div class="stack" style="margin-top:10px">
-      {lang() === 'tr' && <p class="small muted" style="margin:0 2px">Bu sayfa projenin GitHub README dosyasıdır (İngilizce).</p>}
-      <article class="card md" lang="en">{render(readme)}</article>
+      <article class="card md" lang={tr ? 'tr' : 'en'}>{render(tr ? readmeTr : readme)}</article>
     </div>
   );
 }

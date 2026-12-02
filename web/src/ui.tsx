@@ -119,20 +119,29 @@ export function RefreshButton({ loading, onClick }: { loading: boolean; onClick:
  * Dokunmatik ekranda sayfa en üstteyken aşağı çekince yeniler.
  * Klavye ve ekran okuyucu kullanıcıları için aynı işlev Yenile düğmesindedir.
  */
+/** Dokunulan öğe ya da onu içeren kaydırma kutularından biri en üstte değilse true (liste kendi kutusunda kayar). */
+function scrolledAbove(t: EventTarget | null): boolean {
+  if (window.scrollY > 0) return true;
+  for (let el = t instanceof Element ? t : null; el && el !== document.body; el = el.parentElement) if (el.scrollTop > 0) return true;
+  return false;
+}
+
 export function PullToRefresh({ onRefresh, loading }: { onRefresh: () => void; loading: boolean }) {
   const [pull, setPull] = useState(0);
   const start = useRef<number | null>(null);
   const pullRef = useRef(0);
+  const target = useRef<EventTarget | null>(null);
   const TRIGGER = 72;
   useEffect(() => {
     const onStart = (e: TouchEvent) => {
-      if (window.scrollY > 0 || document.querySelector('.sheet')) { start.current = null; return; }
+      if (scrolledAbove(e.target) || document.querySelector('.sheet')) { start.current = null; return; }
+      target.current = e.target;
       start.current = e.touches[0]!.clientY;
     };
     const onMove = (e: TouchEvent) => {
       if (start.current == null) return;
       const dy = e.touches[0]!.clientY - start.current;
-      if (dy <= 0 || window.scrollY > 0) { pullRef.current = 0; setPull(0); return; }
+      if (dy <= 0 || scrolledAbove(target.current)) { pullRef.current = 0; setPull(0); return; }
       const v = Math.min(120, dy * 0.5);
       pullRef.current = v;
       setPull(v);

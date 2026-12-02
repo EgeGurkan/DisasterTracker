@@ -379,10 +379,8 @@ export function EventsPage({ r }: { r: Route }) {
       </div>
       {wide ? (detailNode && (
         <aside class="detail-pane" key={selectedEq ?? selectedDis ?? ''} aria-label={tx('Afet ayrıntısı', 'Disaster details')}>
-          <div class="detail-head">
-            <button type="button" class="btn sm ghost" onClick={() => go('/afetler')} aria-label={tx('Ayrıntıyı kapat', 'Close details')}><Icon name="close" /> {tx('Kapat', 'Close')}</button>
-          </div>
-          {detailNode}
+          <button type="button" class="detail-close" onClick={() => go('/afetler')} aria-label={tx('Ayrıntıyı kapat', 'Close details')} title={tx('Kapat', 'Close')}><Icon name="close" /></button>
+          <div class="detail-scroll">{detailNode}</div>
         </aside>
       )) : detailNode ? (
         <Sheet title={tx('Afet ayrıntısı', 'Disaster details')} onClose={() => go('/afetler')}>{detailNode}</Sheet>

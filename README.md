@@ -1,5 +1,7 @@
 # Disaster Tracker (Afet Takip)
 
+**Türkçe:** [README.tr.md](README.tr.md)
+
 A compact, mobile-first web app that shows recent earthquakes and other natural disasters in Türkiye and worldwide, on a list and on a map. The UI is available in **English and Turkish** and follows the device or browser language. The app ships as a single `index.html` file in the root of this repository: no server is needed, it runs on GitHub Pages and can be wrapped into an Android APK.
 
 **Live:** [https://egegurkan.github.io/DisasterTracker/](https://egegurkan.github.io/DisasterTracker/)
