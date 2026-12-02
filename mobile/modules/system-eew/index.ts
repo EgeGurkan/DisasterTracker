@@ -14,6 +14,8 @@ interface SystemEewNative {
   getAlwaysOn(): boolean;
   getWatchInfo(): { lastOkAt: number; lastNotifiedAt: number };
   ensureWatchRunning(): void;
+  getWatchSent(): string;
+  recordWatchSent(t: number, lat: number, lon: number): void;
   readWebHtml(): Promise<string>;
   checkHazards(force: boolean): Promise<number>;
   ingestHazards(json: string): Promise<number>;
@@ -37,6 +39,11 @@ export const setAlwaysOn = (on: boolean): void => N?.setAlwaysOn(on);
 export const getAlwaysOn = (): boolean => N?.getAlwaysOn() ?? false;
 export const getWatchInfo = () => N?.getWatchInfo() ?? null;
 export const ensureWatchRunning = (): void => N?.ensureWatchRunning();
+/** Sürekli izleme hizmetinin son 6 saatte bildirdiği depremler (uygulama içi tarama ile ortak liste). */
+export function getWatchSent(): { t: number; lat: number; lon: number }[] {
+  try { return JSON.parse(N?.getWatchSent() ?? '[]') as { t: number; lat: number; lon: number }[]; } catch { return []; }
+}
+export const recordWatchSent = (t: number, lat: number, lon: number): void => { try { N?.recordWatchSent(t, lat, lon); } catch { /* yoksay */ } };
 export const readWebHtml = async (): Promise<string | null> => { try { return (await N?.readWebHtml()) ?? null; } catch { return null; } };
 
 /** Afet (GDACS) ve ulusal resmi uyarıları tarar (süre dolduysa ya da force). Gösterilen bildirim sayısı. */

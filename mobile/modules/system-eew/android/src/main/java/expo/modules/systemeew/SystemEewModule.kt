@@ -63,6 +63,13 @@ class SystemEewModule : Module() {
       mapOf("lastOkAt" to p.getLong(Store.KEY_WATCH_LAST_OK, 0L).toDouble(), "lastNotifiedAt" to p.getLong(Store.KEY_WATCH_LAST_NOTIFIED, 0L).toDouble())
     }
 
+    // Uygulama içi tarama ile sürekli izleme aynı "gönderildi" listesini paylaşır (aynı deprem için tek bildirim).
+    Function("getWatchSent") { QuakeWatchService.sentJson(ctx) }
+
+    Function("recordWatchSent") { t: Double, lat: Double, lon: Double ->
+      QuakeWatchService.recordSent(ctx, t.toLong(), lat, lon)
+    }
+
     Function("ensureWatchRunning") {
       if (Store.prefs(ctx).getBoolean(Store.KEY_ALWAYS_ON, Store.ALWAYS_ON_DEFAULT)) {
         try { QuakeWatchService.start(ctx) } catch (_: Exception) { }

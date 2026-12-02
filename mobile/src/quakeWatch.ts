@@ -145,13 +145,15 @@ async function doCheck(): Promise<number> {
   let sent: Sent[] = [];
   try { sent = JSON.parse((await AsyncStorage.getItem(SENT_KEY)) ?? '[]') as Sent[]; } catch { sent = []; }
   sent = sent.filter((s) => now - s.t < 6 * 3600_000);
+  // Sürekli izleme hizmetinin bildirdikleri de sayılır: izleme kapatılıp açılsa bile aynı deprem ikinci kez bildirilmez.
+  const known: { t: number; lat: number; lon: number }[] = [...sent, ...SystemEew.getWatchSent().filter((s) => now - s.t < 6 * 3600_000)];
 
   let shown = 0;
   for (const ev of mergeRecords(records)) {
     const t = Date.parse(ev.originTime);
     if (now - t > MAX_NOTIFY_AGE_MS) continue;
     // Aynı fiziksel olay için daha önce bildirim gittiyse tekrar gönderme (kaynaklar sonradan gelse bile).
-    if (sent.some((s) => Math.abs(s.t - t) <= 90_000 && haversineKm(s.lat, s.lon, ev.lat, ev.lon) <= 150)) continue;
+    if (known.some((s) => Math.abs(s.t - t) <= 90_000 && haversineKm(s.lat, s.lon, ev.lat, ev.lon) <= 150)) continue;
     const m = matchCatalogEvent(ev, prefs, now);
     if (!m) continue;
     const { title, body } = buildCatalogText(ev, m, stored.lang);
@@ -164,6 +166,8 @@ async function doCheck(): Promise<number> {
       trigger: { channelId: CH_QUAKE },
     });
     sent.push({ t, lat: ev.lat, lon: ev.lon, mag: ev.magnitude });
+    known.push({ t, lat: ev.lat, lon: ev.lon });
+    SystemEew.recordWatchSent(t, ev.lat, ev.lon);
     shown++;
   }
   await AsyncStorage.setItem(SENT_KEY, JSON.stringify(sent.slice(-200)));

@@ -323,6 +323,26 @@ class QuakeWatchService : Service() {
       return title to body
     }
 
+    // ---------------- Gönderilenler (tek liste) ----------------
+    // Uygulama içi tarama (JS) ve sürekli izleme hizmeti aynı listeyi kullanır: izleme açılıp kapansa da
+    // bir deprem için ikinci bildirim gitmez.
+
+    /** Son 6 saatte bildirilen depremler: [{t, lat, lon}]. */
+    @Synchronized
+    fun sentJson(ctx: Context): String = Store.prefs(ctx).getString(Store.KEY_WATCH_SENT, "[]") ?: "[]"
+
+    /** JS taramasının gönderdiği bildirimi ortak listeye ekler. */
+    @Synchronized
+    fun recordSent(ctx: Context, t: Long, lat: Double, lon: Double) {
+      val store = Store.prefs(ctx)
+      val now = System.currentTimeMillis()
+      val sent = try { JSONArray(store.getString(Store.KEY_WATCH_SENT, "[]")) } catch (_: Exception) { JSONArray() }
+      val keep = JSONArray()
+      for (i in 0 until sent.length()) { val s = sent.getJSONObject(i); if (now - s.getLong("t") < 6 * 3600_000) keep.put(s) }
+      keep.put(JSONObject().put("t", t).put("lat", lat).put("lon", lon))
+      store.edit().putString(Store.KEY_WATCH_SENT, keep.toString()).putLong(Store.KEY_WATCH_LAST_NOTIFIED, now).commit()
+    }
+
     // ---------------- Tarama ----------------
     @Synchronized
     fun check(ctx: Context) {

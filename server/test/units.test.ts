@@ -189,3 +189,24 @@ test('Bildirim kapsamı: "seçili ülke" iken ülke dışındaki büyük deprem 
   assert.equal(legacy.scope.mode, 'world');
   assert.equal(legacy.hazards.enabled, true);
 });
+
+test('Mevcut konum ve kayıtlı yer aynı bölgedeyse deprem için tek bildirim (tüm nedenler tek kayıtta)', async () => {
+  const { matchCatalogEvent, buildCatalogText } = await import('../../shared/src/match.ts');
+  const { defaultPrefs } = await import('../../shared/src/defaults.ts');
+  const now = Date.now();
+  const base = defaultPrefs();
+  const prefs = {
+    ...base,
+    active: { ...base.active, enabled: true, permission: 'granted' as const, lat: 41.01, lon: 28.97, measuredAt: new Date(now - 60_000).toISOString(), accuracyM: 30, radiusKm: 100, minMag: 3.5 },
+    saved: [{ id: 'ist', label: '', place: 'İstanbul', lat: 41.0, lon: 29.0, enabled: true, radiusKm: 100, minMag: 3.5 }],
+    world: { ...base.world, enabled: true, minMag: 4 },
+  };
+  const ev = { id: 'mar', hazard: 'earthquake' as const, isTest: false, originTime: new Date(now - 30_000).toISOString(), lat: 40.85, lon: 28.6, depthKm: 9, magnitude: 4.4, magType: 'Mw', place: 'Marmara Denizi', region: 'Türkiye', summarySource: 'AFAD' as const, status: 'active' as const, version: 1 };
+  const m = matchCatalogEvent(ev, prefs, now);
+  assert.ok(m);
+  // Üç kural da eşleşir ama sonuç tek eşleşmedir: bildirim olay başına bir kez üretilir.
+  assert.deepEqual(m!.reasons.map((r) => r.kind).sort(), ['active', 'saved', 'world']);
+  assert.notEqual(m!.primary.kind, 'world');
+  const { title } = buildCatalogText(ev, m!, 'tr');
+  assert.equal(typeof title, 'string');
+});
