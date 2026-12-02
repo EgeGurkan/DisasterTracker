@@ -73,7 +73,7 @@ function Room({ id, name }: { id: string; name: string }) {
     <div class="stack" style="margin-top:12px">
       <div class="row wrap">
         <a class="btn sm ghost" href="#/sohbet"><Icon name="back" /> {tx('Odalar', 'Rooms')}</a>
-        <h2 style="margin:0;flex:1">{name}</h2>
+        <h2 class="data-title" style="margin:0;flex:1">{name}</h2>
         <button class="btn sm" aria-pressed={muted} onClick={() => setState((st) => ({ chat: { ...st.chat, muted: muted ? st.chat.muted.filter((x) => x !== id) : [...st.chat.muted, id] } }))}>{muted ? tx('Sesi aç', 'Unmute') : tx('Sessize al', 'Mute')}</button>
         <button class="btn sm" onClick={() => { setState((st) => ({ chat: { ...st.chat, joined: st.chat.joined.filter((x) => x !== id) } })); go('/sohbet'); }}>{tx('Ayrıl', 'Leave')}</button>
       </div>

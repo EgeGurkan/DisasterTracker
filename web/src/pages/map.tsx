@@ -272,7 +272,7 @@ export function MapPage({ r }: { r: Route }) {
       : null;
 
   return (
-    <div class={wide && hasSelection ? 'split' : ''}>
+    <div class={wide && hasSelection ? 'split has-detail' : ''}>
       <div>
         <FilterBar right={<a class="btn sm" href="#/afetler" aria-label={tx('Liste görünümü', 'List view')}><Icon name="menu" /><span class="hide-sm">{tx('Liste', 'List')}</span></a>} />
         <div class="map-wrap">

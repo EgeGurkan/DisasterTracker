@@ -101,11 +101,37 @@ function LocationTopButton() {
   );
 }
 
+const BOTTOM_IDS = ['ayarlar', 'hakkinda'];
+const NAV_KEY = 'afet.navMode';
+type NavMode = 'full' | 'rail';
+
+/** Kenar menüsü: kullanıcı daralttıysa/genişlettiyse o hatırlanır, yoksa geniş ekranda açık, tablette dar. */
+function useNavMode(): [NavMode, () => void] {
+  const wideMq = '(min-width: 1280px)';
+  const stored = (): NavMode | null => { const v = localStorage.getItem(NAV_KEY); return v === 'full' || v === 'rail' ? v : null; };
+  const [mode, setMode] = useState<NavMode>(stored() ?? (window.matchMedia(wideMq).matches ? 'full' : 'rail'));
+  useEffect(() => {
+    const m = window.matchMedia(wideMq);
+    const f = () => { if (!stored()) setMode(m.matches ? 'full' : 'rail'); };
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  const toggle = () => setMode((x) => { const n: NavMode = x === 'full' ? 'rail' : 'full'; localStorage.setItem(NAV_KEY, n); return n; });
+  return [mode, toggle];
+}
+
+/** Sayfa genişliği: harita ve açık ayrıntı paneli geniş alan kullanır, diğer sayfalar ortalanır. */
+function pageWidth(r: Route): 'wide' | 'normal' {
+  const p = r.path[0] ?? 'afetler';
+  return p === 'harita' || p === 'olay' || p === 'afet' || p === 'ops' ? 'wide' : 'normal';
+}
+
 export function App() {
   const s = useAppState();
   const r = useRoute();
   const sec = section(r);
   useAlarm();
+  const [navMode, toggleNav] = useNavMode();
 
   const nav = [
     { id: 'afetler', label: tx('Afetler', 'Disasters'), icon: 'quake' },
@@ -145,12 +171,13 @@ export function App() {
     document.title = `${titles[sec] ?? appName} · ${appName}`;
     (document.getElementById('main') as HTMLElement | null)?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
+    document.getElementById('main')?.scrollTo(0, 0);
   }, [sec, s.lang]);
 
   const tm = themeMeta(s.theme);
 
   return (
-    <div class="shell">
+    <div class={`shell nav-${navMode}`}>
       <a class="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{tx('İçeriğe geç', 'Skip to content')}</a>
       <nav class="sidenav" aria-label={tx('Ana menü', 'Main menu')}>
         <div class="brand"><BrandMark /> {appName}</div>
@@ -160,9 +187,19 @@ export function App() {
           </a>
         ))}
         <div class="group" role="separator">{tx('Diğer', 'More')}</div>
-        {more.map((n) => (
+        {more.filter((n) => !BOTTOM_IDS.includes(n.id)).map((n) => (
           <a key={n.id} href={`#/${n.id}`} aria-current={sec === n.id ? 'page' : undefined} title={n.label}><Icon name={n.icon} /><span>{n.label}</span></a>
         ))}
+        <div class="nav-foot">
+          {more.filter((n) => BOTTOM_IDS.includes(n.id)).map((n) => (
+            <a key={n.id} href={`#/${n.id}`} class="nav-foot-btn" aria-current={sec === n.id ? 'page' : undefined} title={n.label}><Icon name={n.icon} /><span>{n.label}</span></a>
+          ))}
+          <button type="button" class="nav-foot-btn nav-toggle" onClick={toggleNav} aria-expanded={navMode === 'full'}
+            title={navMode === 'full' ? tx('Menüyü daralt', 'Collapse menu') : tx('Menüyü genişlet', 'Expand menu')}
+            aria-label={navMode === 'full' ? tx('Menüyü daralt', 'Collapse menu') : tx('Menüyü genişlet', 'Expand menu')}>
+            <Icon name="sidebar" /><span>{navMode === 'full' ? tx('Daralt', 'Collapse') : tx('Genişlet', 'Expand')}</span>
+          </button>
+        </div>
       </nav>
       <div class="content">
         <Online />
@@ -187,7 +224,7 @@ export function App() {
             </div>
           </div>
         </header>
-        <main id="main" class="main" tabIndex={-1}>
+        <main id="main" class={`main page-${pageWidth(r)}`} tabIndex={-1}>
           <Page r={r} />
         </main>
       </div>

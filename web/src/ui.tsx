@@ -68,7 +68,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
           <strong style="flex:1">{title}</strong>
           <button class="btn sm ghost" onClick={onClose} aria-label={tx('Paneli kapat', 'Close panel')}><Icon name="close" /> {tx('Kapat', 'Close')}</button>
         </div>
-        {children}
+        <div class="sheet-body">{children}</div>
       </div>
     </>,
     document.body,

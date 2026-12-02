@@ -350,8 +350,8 @@ export function EventsPage({ r }: { r: Route }) {
       : null;
 
   return (
-    <div class="split">
-      <div>
+    <div class={`split ${wide && detailNode ? 'has-detail' : ''}`}>
+      <div class="split-main">
         <PullToRefresh onRefresh={reloadAll} loading={busy && hasAnyData} />
         <FilterBar right={<RefreshButton loading={busy} onClick={reloadAll} />}
           status={<span style="display:inline-flex;align-items:center;gap:5px"><span class={`dot-live ${age.ok && !offline ? '' : 'off'}`} aria-hidden="true" />{offline ? tx('Çevrimdışı kopya', 'Offline copy') : age.text}</span>} />
@@ -377,11 +377,14 @@ export function EventsPage({ r }: { r: Route }) {
         )}
         {!hasAnyData && !err && <div class="card empty"><span class="spin" aria-label={tx('Yükleniyor', 'Loading')} /></div>}
       </div>
-      {wide ? (
-        <aside class="detail-pane" aria-label={tx('Afet ayrıntısı', 'Disaster details')}>
-          {detailNode ?? <div class="card empty">{tx('Ayrıntısını görmek için listeden bir afet seç.', 'Select an event from the list to view details.')}</div>}
+      {wide ? (detailNode && (
+        <aside class="detail-pane" key={selectedEq ?? selectedDis ?? ''} aria-label={tx('Afet ayrıntısı', 'Disaster details')}>
+          <div class="detail-head">
+            <button type="button" class="btn sm ghost" onClick={() => go('/afetler')} aria-label={tx('Ayrıntıyı kapat', 'Close details')}><Icon name="close" /> {tx('Kapat', 'Close')}</button>
+          </div>
+          {detailNode}
         </aside>
-      ) : detailNode ? (
+      )) : detailNode ? (
         <Sheet title={tx('Afet ayrıntısı', 'Disaster details')} onClose={() => go('/afetler')}>{detailNode}</Sheet>
       ) : null}
     </div>
@@ -535,7 +538,7 @@ export function DisasterDetail({ id, item }: { id: string; item: DisasterEvent |
               <span class={`pill ${sevCls}`}>{sevLbl}</span>
               <span class="pill neutral">{hm.label}</span>
             </div>
-            <h2 style="margin-top:6px">{d.title}</h2>
+            <h2 class="data-title" style="margin-top:6px">{d.title}</h2>
             <div class="small muted">{fmtDateTime(d.originTime, true)} ({tx('Türkiye saati', 'Türkiye time')})</div>
           </div>
         </div>
@@ -631,7 +634,7 @@ export function EventDetail({ id, r }: { id: string; r: Route }) {
           <div style="flex:1;min-width:0">
             {e.isTest && <span class="pill amber">{tx('TEST · gerçek olay değil', 'TEST · not a real event')}</span>}
             {e.status === 'deleted' && <span class="pill red">{tx('Kaynak tarafından geri çekildi', 'Retracted by source')}</span>}
-            <h2 style="margin-top:4px">{e.place}</h2>
+            <h2 class="data-title" style="margin-top:4px">{e.place}</h2>
             <div class="small muted">{fmtDateTime(e.originTime, true)} ({tx('Türkiye saati', 'Türkiye time')}) · {new Date(e.originTime).toISOString().replace('T', ' ').slice(0, 19)} UTC</div>
           </div>
         </div>

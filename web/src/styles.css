@@ -200,21 +200,55 @@ html { scroll-padding-top: 80px; scroll-padding-bottom: calc(96px + env(safe-are
   .main { max-width: 1440px; padding: 0 0 32px; margin: 0; }
   .quick-pill { min-height: 40px; border-radius: 14px; padding: 0 14px; }
 }
-/* Geniş ekran: kenar çubuğu etiketli tam menüye açılır */
+/* Tablet ve masaüstü: sayfa kendi alanında kayar; liste üst çubuğun altına girmez, ayrıntı paneliyle aynı hizada kesilir. */
+@media (min-width: 768px) {
+  .shell { height: 100dvh; min-height: 0; padding-bottom: 14px; overflow: hidden; }
+  .sidenav { position: relative; top: auto; height: auto; align-self: stretch; transition: width .25s cubic-bezier(.2,.8,.2,1); }
+  .content { height: 100%; min-height: 0; }
+  .topbar { position: relative; top: auto; flex: none; }
+  .main {
+    flex: 1; min-height: 0; max-width: none; margin: 0; padding: 2px 4px 24px; overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent;
+  }
+  /* Sayfa içeriği ortalanır; harita ve açık ayrıntı paneli daha geniş alan kullanır */
+  .main > * { max-width: 1040px; margin-inline: auto; transition: max-width .4s cubic-bezier(.2,.8,.2,1); }
+  .main.page-wide > * { max-width: 1680px; }
+  /* Kenar menüsü alt düğmeleri: Ayarlar, Hakkında, daralt/genişlet */
+  .nav-foot { margin-top: auto; padding-top: 10px; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); }
+  .sidenav .nav-foot-btn {
+    display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; padding: 8px 4px; border-radius: 18px;
+    color: var(--muted); text-decoration: none; font: inherit; font-weight: 650; min-height: 52px; font-size: .68rem; text-align: center; line-height: 1.15;
+    background: transparent; border: 0; cursor: pointer; transition: background .15s, color .15s;
+  }
+  .sidenav .nav-foot-btn:hover { background: var(--surface-2); color: var(--text); }
+  .sidenav .nav-foot-btn svg { width: 21px; height: 21px; }
+  .sidenav .nav-foot-btn[aria-current="page"] { background: var(--teal-bg); color: var(--teal); }
+  .nav-rail .nav-toggle svg { transform: scaleX(-1); }
+}
+/* Genişletilmiş kenar menüsü (geniş ekranda varsayılan; düğmeyle değiştirilebilir) */
+@media (min-width: 768px) {
+  .shell.nav-full .sidenav { width: 248px; padding: 18px 14px; }
+  .shell.nav-full .sidenav .brand { justify-content: flex-start; padding: 4px 10px 16px; font-size: 1.08rem; }
+  .shell.nav-full .sidenav .brand .brand-mark { width: 34px; height: 34px; }
+  .shell.nav-full .sidenav :is(a, .nav-foot-btn) { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 46px; padding: 9px 14px; font-size: .92rem; text-align: left; border-radius: 16px; }
+  .shell.nav-full .sidenav :is(a, .nav-foot-btn) svg { width: 20px; height: 20px; }
+  .shell.nav-full .sidenav .group { height: auto; margin: 0; background: none; font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); padding: 16px 14px 6px; font-weight: 700; overflow: visible; }
+}
 @media (min-width: 1280px) {
-  .shell { gap: 18px; padding: 18px 18px 0; }
-  .sidenav { width: 248px; top: 18px; height: calc(100dvh - 36px); padding: 18px 14px; }
-  .sidenav .brand { justify-content: flex-start; padding: 4px 10px 16px; font-size: 1.08rem; }
-  .sidenav .brand .brand-mark { width: 34px; height: 34px; }
-  .sidenav a { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 46px; padding: 9px 14px; font-size: .92rem; text-align: left; border-radius: 16px; }
-  .sidenav a svg { width: 20px; height: 20px; }
-  .sidenav .group { height: auto; margin: 0; background: none; font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); padding: 16px 14px 6px; font-weight: 700; overflow: visible; }
-  .topbar { top: 18px; margin-bottom: 18px; }
+  .shell { gap: 18px; padding: 18px 18px 18px; }
+  .topbar { margin-bottom: 18px; }
 }
+/* Ayrıntı paneli yalnız bir kayıt seçilince açılır; liste sola kayar, panel sağdan gelir */
 @media (min-width: 960px) {
-  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 460px); gap: 18px; align-items: start; }
-  .split .detail-pane { position: sticky; top: 100px; max-height: calc(100dvh - 118px); overflow: auto; border-radius: 26px; padding: 6px; }
+  .split.has-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 460px); gap: 18px; align-items: start; }
+  .split .detail-pane {
+    position: sticky; top: 0; max-height: calc(100dvh - 140px); overflow: auto; border-radius: 26px; padding: 6px;
+    animation: pane-in .4s cubic-bezier(.2,.8,.2,1);
+  }
+  .detail-head { display: flex; justify-content: flex-end; padding: 2px 2px 0; }
+  .detail-head + * { margin-top: 0; }
 }
+@keyframes pane-in { from { opacity: 0; transform: translateX(36px); } }
 @media (max-width: 767px) { .content { display: contents; } }
 @media (max-width: 959px) { .detail-pane { display: none; } }
 
@@ -414,12 +448,14 @@ textarea.input { min-height: 104px; resize: vertical; }
 /* Alt panel */
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(4, 9, 18, .42); z-index: 1100; backdrop-filter: blur(2px); animation: fade .18s ease; }
 .sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 1101; background: var(--surface-strong); -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8); border: 1px solid var(--glass-edge); border-bottom: 0; border-radius: 28px 28px 0 0; max-height: 92dvh; overflow: auto;
-  padding: 6px 16px calc(24px + env(safe-area-inset-bottom)); box-shadow: var(--shadow-lg); animation: up .22s cubic-bezier(.2,.8,.2,1);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 1101; background: var(--surface-strong); -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8); border: 1px solid var(--glass-edge); border-bottom: 0; border-radius: 28px 28px 0 0; max-height: 92dvh; overflow: hidden; display: flex; flex-direction: column;
+  padding: 6px 0 0; box-shadow: var(--shadow-lg); animation: up .22s cubic-bezier(.2,.8,.2,1);
   max-width: 720px; margin: 0 auto;
 }
 .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--surface-3); margin: 6px auto 4px; }
-.sheet-head { display: flex; align-items: center; gap: 8px; position: sticky; top: -6px; background: color-mix(in srgb, var(--bg-solid) 86%, transparent); padding: 8px 0; z-index: 2; }
+.sheet-head { display: flex; align-items: center; gap: 8px; flex: none; background: transparent; padding: 6px 16px 8px; }
+/* Başlık sabit kalır, yalnız içerik kayar: başlığın arkasında ayrı bir zemin şeridi oluşmaz */
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 16px calc(24px + env(safe-area-inset-bottom)); }
 .sheet-head strong { font-size: 1.1rem; letter-spacing: -.01em; }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fade { from { opacity: 0; } }
@@ -543,7 +579,7 @@ details > summary::-webkit-details-marker { display: none; }
 /* Harita ekranı */
 .map-wrap { position: relative; isolation: isolate; z-index: 1; }
 .map.map-full { height: calc(100dvh - 195px - env(safe-area-inset-bottom)); min-height: 360px; }
-@media (min-width: 768px) { .map.map-full { height: calc(100dvh - 190px); } }
+@media (min-width: 768px) { .map.map-full { height: calc(100dvh - 210px); } }
 .map-fabs { position: absolute; top: 10px; right: 10px; z-index: 500; display: flex; flex-direction: column; gap: 6px; }
 .map-fabs .btn { width: 42px; height: 42px; min-height: 42px; padding: 0; background: var(--surface); box-shadow: var(--shadow); border-radius: 11px; }
 .map-legend {
@@ -711,3 +747,10 @@ button.kpi:active { transform: scale(.98); }
 @media (max-width: 767px) {
   :root { --glass-blur: blur(16px) saturate(1.6); }
 }
+
+/* ---------- Başlıklar: her kelime büyük harfle (dil etiketine göre: Türkçede i → İ) ---------- */
+:is(h1, h2, h3, h4, .sheet-head strong, .tabs button, .list-link .t, summary, .kpi-k, .toggle-row .txt > strong, .toggle-row .txt > .row > strong) {
+  text-transform: capitalize;
+}
+/* Kaynaktan gelen adlar (olay yeri, afet başlığı) ve README metni olduğu gibi kalır */
+.data-title, .md :is(h2, h3, h4) { text-transform: none; }
