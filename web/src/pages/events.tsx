@@ -375,7 +375,11 @@ export function EventsPage({ r }: { r: Route }) {
               : <DisasterRow key={`dis-${row.dis.id}`} d={row.dis} ref0={ref} current={row.dis.id === selectedDis} />)}
           </ul>
         )}
-        {!hasAnyData && !err && rows.length === 0 && <div class="card empty"><span class="spin" aria-label={tx('Yükleniyor', 'Loading')} /></div>}
+        {!hasAnyData && !err && rows.length === 0 && (
+          <ul class="evlist ev-skeleton" role="status" aria-label={tx('Yükleniyor', 'Loading')}>
+            {[0, 1, 2, 3, 4, 5].map((i) => <li key={i}><div class="evrow" aria-hidden="true"><i class="sk sk-badge" /><span class="sk-lines"><i class="sk sk-t" /><i class="sk sk-m" /></span></div></li>)}
+          </ul>
+        )}
       </div>
       {wide ? (detailNode && (
         <aside class="detail-pane" key={selectedEq ?? selectedDis ?? ''} aria-label={tx('Afet ayrıntısı', 'Disaster details')}>
@@ -416,7 +420,7 @@ function Overview({ rows, hours, ref0 }: { rows: CombinedRow[]; hours: number; r
   const max = Math.max(1, ...sum.bins);
   const winLabel = hourOptions().find(([h]) => h === hours)?.[1] ?? `${hours} ${tx('saat', 'h')}`;
   return (
-    <section class="kpis" aria-label={tx('Özet', 'Overview')}>
+    <section class={`kpis n-${1 + (sum.top ? 1 : 0) + (sum.near ? 1 : 0) + (sum.dis > 0 ? 1 : 0)}`} aria-label={tx('Özet', 'Overview')}>
       <div class="kpi">
         <span class="kpi-k"><Icon name="quake" />{tx('Deprem', 'Earthquakes')}</span>
         <span class="kpi-v">{sum.eqCount}</span>

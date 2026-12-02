@@ -824,3 +824,31 @@ button.kpi:active { transform: scale(.98); }
 .page-fill .split-main > .map-wrap { flex: 1 1 auto; min-height: 0; }
 .page-fill .map.map-full { height: 100%; min-height: 0; }
 .page-fill .split-main > p { margin: 8px 4px 0; }
+
+/* Özet kartları sığdırılır: kaç kart varsa satırı eşit paylaşır (2 → yarım, 3 → üçte bir); 4 kart telefonda 2×2 */
+.kpis { grid-auto-flow: row; grid-template-columns: repeat(var(--kpi-cols, 2), minmax(0, 1fr)); overflow: visible; scroll-snap-type: none; gap: 8px; }
+.kpis.n-1 { --kpi-cols: 1; }
+.kpis.n-2, .kpis.n-4 { --kpi-cols: 2; }
+.kpis.n-3 { --kpi-cols: 3; }
+@media (min-width: 768px) { .kpis.n-4 { --kpi-cols: 4; } .kpis { gap: 14px; } }
+.kpi { container-type: inline-size; }
+/* Dar kartta grafik gizlenir, sayı küçülür: metin hiçbir kartta taşmaz */
+@container (max-width: 115px) {
+  .kpi-bars { display: none; }
+  .kpi-v { font-size: 1.3rem; }
+  .kpi-k { font-size: .7rem; }
+}
+@container (max-width: 190px) {
+  .kpi-bars { width: 46px; height: 26px; right: 10px; top: 12px; }
+}
+@media (max-width: 767px) { .kpi { padding: 10px 12px; border-radius: 18px; } }
+
+/* Yükleniyor: kutu içinde satır iskeletleri (boş bir çubuk yerine) */
+.ev-skeleton .evrow { cursor: default; }
+.sk { display: block; border-radius: 8px; background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: sk 1.3s ease-in-out infinite; }
+.sk-badge { width: 42px; height: 42px; border-radius: 11px; flex: none; }
+.sk-lines { flex: 1; display: flex; flex-direction: column; gap: 7px; }
+.sk-t { height: 13px; width: 55%; }
+.sk-m { height: 10px; width: 80%; }
+.ev-skeleton li:nth-child(even) .sk-t { width: 42%; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: -100% 0; } }
