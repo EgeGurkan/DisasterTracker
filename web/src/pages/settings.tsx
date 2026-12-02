@@ -211,6 +211,15 @@ function NotificationsNative() {
           {tx('Mevcut konum', 'Current location')}: {a.enabled ? `${a.radiusKm} km · M ${fmtDec(a.minMag)}+` : tx('kapalı', 'off')} · {tx('Kayıtlı yer', 'Saved places')}: {savedOn}
         </p>
         <p class="small muted" style="margin:6px 0 0">{tx('Kayıtlı yerler için konum izni gerekmez; konumun kapalıyken de bildirim gelir.', 'Saved places need no location permission; alerts arrive even with location turned off.')}</p>
+        {a.enabled && st?.location && st.location !== 'always' && (
+          <>
+            <Notice kind="amber" icon="pin">{tx(
+              'Uygulama kapalıyken mevcut konumuna yakın depremler için konum izninin “Her zaman izin ver” olması gerekir. Açılan sayfada “Her zaman izin ver”i seç.',
+              'To be alerted about quakes near your current location while the app is closed, location must be set to “Allow all the time”. Pick “Allow all the time” on the page that opens.')}</Notice>
+            <button class="btn primary block" style="margin-top:10px" onClick={() => postNative({ type: 'requestBackgroundLocation' })}><Icon name="pin" /> {tx('Konuma her zaman izin ver', 'Allow location all the time')}</button>
+          </>
+        )}
+        {a.enabled && st?.location === 'always' && <p class="small muted" style="margin:6px 0 0">{tx('Konum izni: her zaman ✓', 'Location permission: all the time ✓')}</p>}
         <a class="btn block" style="margin-top:10px" href="#/ayarlar/konumlar"><Icon name="pin" /> {tx('Konumları ve eşikleri düzenle', 'Edit locations and thresholds')}</a>
       </div>
 

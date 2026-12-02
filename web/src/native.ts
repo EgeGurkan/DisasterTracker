@@ -23,6 +23,8 @@ export interface NativeStatus {
   alwaysOn: boolean;
   /** Telefonda izlenen etkin resmi uyarılar (GDACS + ulusal kurumlar). */
   officialAlerts?: OfficialAlert[];
+  /** Konum izni: always = "Her zaman izin ver" (uygulama kapalıyken de mevcut konum kullanılır). */
+  location?: 'always' | 'foreground' | 'denied' | 'default';
   watch: { lastRunAt: string | null; lastOkAt: string | null; lastError: string | null; lastNotified: string | null };
 }
 

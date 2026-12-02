@@ -3,7 +3,7 @@
 // Sunucusuz bildirimler: web arayüzü tercihleri köprüyle buraya yollar; deprem taraması (quakeWatch)
 // ve Android sistem erken uyarısı aktarımı (modules/system-eew) yerelde çalışır.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, StatusBar, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, Linking, StatusBar, StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
@@ -33,6 +33,7 @@ type FromWeb =
   | { type: 'eewSetForward'; on: boolean }
   | { type: 'eewTest' }
   | { type: 'setAlwaysOn'; on: boolean }
+  | { type: 'requestBackgroundLocation' }
   | { type: 'geo'; id: number; highAccuracy?: boolean; maxAge?: number };
 
 // WebView'in kendi konum izni akışı (react-native-webview) yalnız ACCESS_FINE_LOCATION ister; Android 12+
@@ -91,6 +92,27 @@ async function nativePosition(highAccuracy: boolean, maxAge: number): Promise<Ge
   }
 }
 
+type LocationAccess = 'always' | 'foreground' | 'denied' | 'default';
+
+async function locationAccess(): Promise<LocationAccess> {
+  const fg = await Location.getForegroundPermissionsAsync().catch(() => null);
+  if (!fg?.granted) return fg && !fg.canAskAgain ? 'denied' : 'default';
+  const bg = await Location.getBackgroundPermissionsAsync().catch(() => null);
+  return bg?.granted ? 'always' : 'foreground';
+}
+
+// "Her zaman izin ver" Android 11+ sistemde ayrı adımdır: önce uygulama kullanılırken izni alınır, ardından
+// arka plan isteği uygulamanın konum izni sayfasını açar. İkisi aynı anda istenirse Android ikisini de yok sayar.
+async function requestBackgroundLocation(): Promise<void> {
+  let fg = await Location.getForegroundPermissionsAsync();
+  if (!fg.granted && fg.canAskAgain) fg = await Location.requestForegroundPermissionsAsync();
+  if (!fg.granted) { await Linking.openSettings().catch(() => {}); return; }
+  const bg = await Location.getBackgroundPermissionsAsync();
+  if (bg.granted) return;
+  const r = bg.canAskAgain ? await Location.requestBackgroundPermissionsAsync().catch(() => null) : null;
+  if (!r?.granted && !(r?.canAskAgain ?? false)) await Linking.openSettings().catch(() => {});
+}
+
 export default function WebApp() {
   const ref = useRef<WebView>(null);
   const canGoBack = useRef(false);
@@ -110,6 +132,7 @@ export default function WebApp() {
       lastSystemAlert: SystemEew.getLastAlert(),
       alwaysOn: SystemEew.getAlwaysOn(),
       officialAlerts: SystemEew.getOfficialAlerts(),
+      location: await locationAccess(),
       watch: await loadStatus(),
     };
     // Sürekli izleme açıkken son kontrol zamanını yerel hizmetten al.
@@ -197,6 +220,9 @@ export default function WebApp() {
       case 'setAlwaysOn':
         if (msg.on) await Notifications.requestPermissionsAsync().catch(() => null);
         SystemEew.setAlwaysOn(msg.on);
+        break;
+      case 'requestBackgroundLocation':
+        await requestBackgroundLocation().catch(() => {});
         break;
     }
     await sendStatus();
