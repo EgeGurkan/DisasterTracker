@@ -75,6 +75,8 @@ export function MapPage({ r }: { r: Route }) {
   const [layersOpen, setLayersOpen] = useState(false);
   const selectedEq = r.query.get('olay');
   const selectedDis = r.query.get('afet');
+  // "Haritada göster": seçim haritada vurgulanır ama ayrıntı kartı açılmaz
+  const focusOnly = r.query.get('odak') === '1';
 
   const eqFetch = useFetch<{ events: ListEvent[] }>(needEq ? eventsUrl(s.filters, s.env === 'drill') : null, [s.lang], 30_000);
   const disFetch = useFetch<DisastersResp>(disastersUrl(hazard), [s.lang], 120_000);
@@ -166,7 +168,7 @@ export function MapPage({ r }: { r: Route }) {
         if (e) map.current.setView([e.lat, e.lon], Math.max(map.current.getZoom(), 7));
       }
     }
-  }, [needEq, eqFetch.data, s.filters.region, s.filters.country, selectedEq, s.lang]);
+  }, [needEq, eqFetch.data, s.filters.region, s.filters.country, selectedEq, focusOnly, s.lang]);
 
   const disFiltered = hazard !== 'earthquake' && disFetch.data
     ? filterDisastersByRegion(disFetch.data.disasters, s.filters.region, s.filters.country, hazard === 'all').list
@@ -197,7 +199,7 @@ export function MapPage({ r }: { r: Route }) {
         if (found) map.current.setView([found.lat, found.lon], Math.max(map.current.getZoom(), 6));
       }
     }
-  }, [hazard, disFetch.data, s.filters.region, s.filters.country, selectedDis, s.lang]);
+  }, [hazard, disFetch.data, s.filters.region, s.filters.country, selectedDis, focusOnly, s.lang]);
 
   useEffect(() => {
     const g = groups.current;
@@ -253,7 +255,7 @@ export function MapPage({ r }: { r: Route }) {
     g.hazards.eachLayer((x) => (x as L.CircleMarker).bringToFront?.());
   }, [layers]);
 
-  const hasSelection = !!(selectedEq || selectedDis);
+  const hasSelection = !focusOnly && !!(selectedEq || selectedDis);
   useEffect(() => { setTimeout(() => map.current?.invalidateSize(), 50); }, [wide, hasSelection]);
 
   const goMe = async () => {
@@ -265,7 +267,7 @@ export function MapPage({ r }: { r: Route }) {
 
   const totalShown = eqFiltered.length + disFiltered.length;
   const selItem = selectedDis ? disFetch.data?.disasters.find((x) => x.id === selectedDis) ?? null : null;
-  const detailNode = selectedEq
+  const detailNode = focusOnly ? null : selectedEq
     ? <EventDetail id={selectedEq} r={r} />
     : selectedDis
       ? <DisasterDetail id={selectedDis} item={selItem} />

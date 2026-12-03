@@ -571,7 +571,7 @@ export function DisasterDetail({ id, item }: { id: string; item: DisasterEvent |
           </>
         )}
         <div class="row wrap" style="margin-top:14px">
-          <a class="btn" href={`#/harita?afet=${encodeURIComponent(d.id)}`}><Icon name="map" /> {tx('Haritada göster', 'Show on map')}</a>
+          <a class="btn" href={`#/harita?afet=${encodeURIComponent(d.id)}&odak=1`}><Icon name="map" /> {tx('Haritada göster', 'Show on map')}</a>
           {d.url && <Ext href={d.url}>{tx('Resmî kaynakta aç', 'Open official source')}</Ext>}
         </div>
       </div>
@@ -657,7 +657,7 @@ export function EventDetail({ id, r }: { id: string; r: Route }) {
           </>
         )}
         <div class="row wrap" style="margin-top:12px">
-          <a class="btn" href={`#/harita?olay=${encodeURIComponent(e.id)}`}><Icon name="map" /> {tx('Haritada göster', 'Show on map')}</a>
+          <a class="btn" href={`#/harita?olay=${encodeURIComponent(e.id)}&odak=1`}><Icon name="map" /> {tx('Haritada göster', 'Show on map')}</a>
         </div>
         <p class="small muted" style="margin-top:12px">
           {l === 'en' ? (
